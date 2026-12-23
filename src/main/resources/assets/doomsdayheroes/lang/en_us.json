@@ -1,0 +1,15 @@
+{
+  "item.doomsdayheroes.stormbreaker_shard": "Stormbreaker Shard",
+  "kit.doomsdayheroes.thor": "Thor",
+  "key.category.doomsdayheroes.powers": "Doomsday Heroes",
+  "key.doomsdayheroes.primary": "Primary Ability",
+  "key.doomsdayheroes.secondary": "Secondary Ability",
+  "key.doomsdayheroes.menu": "Power Menu",
+  "screen.doomsdayheroes.powers": "Powers",
+  "screen.doomsdayheroes.off": "Powers Off",
+  "message.doomsdayheroes.no_kit": "You have no active power",
+  "message.doomsdayheroes.empty_slot": "No ability in this slot",
+  "message.doomsdayheroes.cooldown": "Still cooling down",
+  "message.doomsdayheroes.no_energy": "Not enough energy",
+  "message.doomsdayheroes.backlash": "INSTABILITY BACKLASH!"
+}

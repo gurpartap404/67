@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "doomsdayheroes",
+  "version": "${version}",
+  "name": "Doomsday Heroes",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.example.doomsday.DoomsdayHeroes"],
+    "client": ["com.example.doomsday.client.DoomsdayHeroesClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
