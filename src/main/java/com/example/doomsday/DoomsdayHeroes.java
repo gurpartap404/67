@@ -3,6 +3,10 @@ package com.example.doomsday;
 import com.example.doomsday.entity.ModEntities;
 import com.example.doomsday.item.ModItems;
 import com.example.doomsday.kit.DoomKit;
+import com.example.doomsday.kit.HumanTorchKit;
+import com.example.doomsday.kit.InvisibleWomanKit;
+import com.example.doomsday.kit.MrFantasticKit;
+import com.example.doomsday.kit.ThingKit;
 import com.example.doomsday.kit.ThorKit;
 import com.example.doomsday.network.ModNetworking;
 import com.example.doomsday.power.KitRegistry;
@@ -21,6 +25,10 @@ public class DoomsdayHeroes implements ModInitializer {
     public void onInitialize() {
         KitRegistry.register(new ThorKit());
         KitRegistry.register(new DoomKit());
+        KitRegistry.register(new MrFantasticKit());
+        KitRegistry.register(new HumanTorchKit());
+        KitRegistry.register(new InvisibleWomanKit());
+        KitRegistry.register(new ThingKit());
         ModEntities.register();
         ModItems.register();
         ModNetworking.register();

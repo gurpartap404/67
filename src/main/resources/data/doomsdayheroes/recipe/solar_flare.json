@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BFB",
+    "FNF",
+    "BFB"
+  ],
+  "key": {
+    "B": "minecraft:blaze_powder",
+    "F": "minecraft:fire_charge",
+    "N": "minecraft:nether_star"
+  },
+  "result": {
+    "id": "doomsdayheroes:solar_flare",
+    "count": 1
+  }
+}

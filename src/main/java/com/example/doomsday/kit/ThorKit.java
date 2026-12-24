@@ -89,20 +89,49 @@ public class ThorKit implements HeroKit {
         LeapState leap = leaps.get(uuid);
         if (leap != null) {
             leap.ticks++;
-            if (!player.onGround()) leap.leftGround = true;
+            player.resetFallDistance();
 
-            if (leap.ticks % 2 == 0) {
+            if (leap.phase == LeapPhase.LAUNCH) {
+                // Phase 1: Dramatic skyward launch (~12-16 blocks) with swirling sparks
+                spawnRing(level, player.position().add(0, 0.5, 0), 1.6, 12);
+                if (leap.ticks >= 10) {
+                    leap.phase = LeapPhase.HANGTIME;
+                    leap.phaseTicks = 0;
+                    player.setDeltaMovement(leap.forward.x * 0.12, 0.04, leap.forward.z * 0.12);
+                    player.hurtMarked = true;
+                    player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                    level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.9F, 1.3F);
+                }
+            } else if (leap.phase == LeapPhase.HANGTIME) {
+                // Phase 2: Brief mid-air cinematic hangtime (~0.35s)
+                leap.phaseTicks++;
+                player.setDeltaMovement(leap.forward.x * 0.1, 0.03, leap.forward.z * 0.1);
+                player.hurtMarked = true;
+                player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                spawnRing(level, player.position().add(0, 1.0, 0), 2.2, 16);
+                if (leap.phaseTicks >= 7) {
+                    leap.phase = LeapPhase.DIVE;
+                    leap.phaseTicks = 0;
+                    player.setDeltaMovement(leap.forward.x * 0.35, -2.8, leap.forward.z * 0.35);
+                    player.hurtMarked = true;
+                    player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                }
+            } else {
+                // Phase 3: Meteor Dive straight down to ground
+                leap.phaseTicks++;
                 level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                         player.getX(), player.getY() + 0.8, player.getZ(),
-                        8, 0.35, 0.45, 0.35, 0.12);
-            }
-
-            boolean landed = (leap.leftGround && player.onGround()) || (leap.ticks >= 4 && player.onGround());
-            if (landed || leap.ticks >= 50) {
-                leaps.remove(uuid);
-                if (landed) {
+                        12, 0.45, 0.7, 0.45, 0.22);
+                if (!player.onGround()) {
+                    player.setDeltaMovement(leap.forward.x * 0.35, -2.8, leap.forward.z * 0.35);
+                    player.hurtMarked = true;
+                    player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                }
+                if (player.onGround() || leap.phaseTicks >= 40) {
+                    leaps.remove(uuid);
                     detonateSlam(player, level, leap.power);
-                    fallGraceTicks.put(uuid, 12);
+                    fallGraceTicks.put(uuid, 18);
                 }
             }
         }
@@ -123,20 +152,30 @@ public class ThorKit implements HeroKit {
     private static void detonateSlam(ServerPlayer player, ServerLevel level, float power) {
         Vec3 center = player.position();
         spawnVisualBolt(level, center);
-        level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.4, center.z, 5, 1.0, 0.3, 1.0, 0.0);
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y + 0.4, center.z, 60, 2.6, 0.5, 2.6, 0.32);
-        spawnRing(level, center.add(0, 0.25, 0), 5.5, 30);
-        level.playSound(null, center.x, center.y, center.z,
-                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.9F);
-        level.playSound(null, center.x, center.y, center.z,
-                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.95F, 1.05F);
+        // Massive circular ring of 10 visual lightning bolts radiating outward
+        int ringBolts = 10;
+        double boltRadius = 6.0;
+        for (int i = 0; i < ringBolts; i++) {
+            double angle = (Math.PI * 2.0 * i) / ringBolts;
+            Vec3 bp = center.add(Math.cos(angle) * boltRadius, 0.0, Math.sin(angle) * boltRadius);
+            spawnVisualBolt(level, bp);
+        }
 
-        double radius = 5.5;
-        float damage = 45.0F * power; // 45 base, 67.5 at 60+ instability
+        level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.5, center.z, 10, 3.0, 0.6, 3.0, 0.0);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y + 0.5, center.z, 90, 4.2, 1.0, 4.2, 0.38);
+        spawnRing(level, center.add(0, 0.25, 0), 4.0, 26);
+        spawnRing(level, center.add(0, 0.35, 0), 7.5, 40);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.72F);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.85F);
+
+        double radius = 7.5;
+        float damage = 65.0F * power; // 65 base, 97.5 at 60+ instability
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(center, center).inflate(radius), e -> e != player && e.isAlive())) {
             hurtMagic(level, victim, player, damage, true);
-            knockbackFrom(victim, center, 1.5, 1.15);
+            knockbackFrom(victim, center, 1.8, 1.25);
         }
     }
 
@@ -242,12 +281,19 @@ public class ThorKit implements HeroKit {
         return groundHit.getType() != HitResult.Type.MISS ? groundHit.getLocation() : airPoint;
     }
 
+    private enum LeapPhase {
+        LAUNCH, HANGTIME, DIVE
+    }
+
     private static final class LeapState {
         int ticks;
-        boolean leftGround;
+        int phaseTicks;
+        LeapPhase phase = LeapPhase.LAUNCH;
+        final Vec3 forward;
         final float power;
 
-        LeapState(float power) {
+        LeapState(Vec3 forward, float power) {
+            this.forward = forward;
             this.power = power;
         }
     }
@@ -304,20 +350,25 @@ public class ThorKit implements HeroKit {
         }
     }
 
-    /** G — Thunder Leap / Slam: launch forward and detonate on landing for 45 AoE damage + sky-high launch. */
+    /** G — Bring Me Thanos Sky-Smash: launch high up, brief hangtime, meteor dive, 10-bolt lightning ring (65+ AoE). */
     private class ThunderLeap implements Ability {
         public Identifier id() { return DoomsdayHeroes.id("thor_leap"); }
-        public int cooldownTicks() { return 55; }
-        public int energyCost() { return 20; }
-        public int instabilityGain() { return 18; }
+        public int cooldownTicks() { return 70; }
+        public int energyCost() { return 25; }
+        public int instabilityGain() { return 22; }
 
         public boolean activate(ServerPlayer player, float power) {
             Vec3 look = player.getLookAngle();
             Vec3 flat = new Vec3(look.x, 0, look.z);
             Vec3 forward = flat.lengthSqr() > 1.0E-4 ? flat.normalize() : Vec3.ZERO;
 
-            double vy = Math.max(0.68, look.y * 0.8 + 0.56);
-            player.setDeltaMovement(forward.x * 1.65, vy, forward.z * 1.65);
+            if (player.getAbilities().flying) {
+                player.getAbilities().flying = false;
+                player.onUpdateAbilities();
+            }
+
+            // Shoot high straight up (~12-16 blocks) with a slight forward arc
+            player.setDeltaMovement(forward.x * 0.45, 1.65, forward.z * 0.45);
             player.hurtMarked = true;
             player.connection.send(new ClientboundSetEntityMotionPacket(player));
             player.resetFallDistance();
@@ -325,12 +376,12 @@ public class ThorKit implements HeroKit {
             ServerLevel level = player.level();
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                     player.getX(), player.getY() + 0.5, player.getZ(),
-                    26, 0.6, 0.6, 0.6, 0.25);
+                    34, 0.8, 0.8, 0.8, 0.28);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.85F, 1.35F);
+                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.95F, 1.4F);
 
-            leaps.put(player.getUUID(), new LeapState(power));
-            fallGraceTicks.put(player.getUUID(), 60);
+            leaps.put(player.getUUID(), new LeapState(forward, power));
+            fallGraceTicks.put(player.getUUID(), 120);
             return true;
         }
     }

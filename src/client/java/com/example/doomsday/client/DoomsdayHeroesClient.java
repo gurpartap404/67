@@ -19,6 +19,7 @@ import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 public class DoomsdayHeroesClient implements ClientModInitializer {
     /** Latest state from the server, or null. */
     static SyncPowerS2C state;
+    private static int doomBeamTickCooldown = 0;
 
     static boolean isDoomActive() {
         return state != null && state.active().map(DoomKit.ID::equals).orElse(false);
@@ -30,7 +31,23 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
-            while (ModKeys.PRIMARY.consumeClick()) ClientPlayNetworking.send(new UseAbilityC2S(AbilitySlot.PRIMARY));
+            if (doomBeamTickCooldown > 0) doomBeamTickCooldown--;
+
+            if (isDoomActive() && client.screen == null) {
+                // Continuous zero-cooldown beam while holding R (also handles quick single taps)
+                boolean tapped = false;
+                while (ModKeys.PRIMARY.consumeClick()) {
+                    tapped = true;
+                }
+                if ((ModKeys.PRIMARY.isDown() || tapped) && doomBeamTickCooldown <= 0) {
+                    ClientPlayNetworking.send(new UseAbilityC2S(AbilitySlot.PRIMARY));
+                    doomBeamTickCooldown = 2;
+                }
+            } else {
+                doomBeamTickCooldown = 0;
+                while (ModKeys.PRIMARY.consumeClick()) ClientPlayNetworking.send(new UseAbilityC2S(AbilitySlot.PRIMARY));
+            }
+
             while (ModKeys.SECONDARY.consumeClick()) ClientPlayNetworking.send(new UseAbilityC2S(AbilitySlot.SECONDARY));
             while (ModKeys.TERTIARY.consumeClick()) ClientPlayNetworking.send(new UseAbilityC2S(AbilitySlot.TERTIARY));
             while (ModKeys.QUATERNARY.consumeClick()) ClientPlayNetworking.send(new UseAbilityC2S(AbilitySlot.QUATERNARY));
@@ -38,7 +55,10 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
         });
 
         ClientPlayNetworking.registerGlobalReceiver(SyncPowerS2C.TYPE, (payload, context) -> state = payload);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> state = null);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            state = null;
+            doomBeamTickCooldown = 0;
+        });
         HudElementRegistry.addLast(DoomsdayHeroes.id("power_hud"), PowerHud::render);
 
         EntityRendererRegistry.register(ModEntities.THROWN_STORMBREAKER,

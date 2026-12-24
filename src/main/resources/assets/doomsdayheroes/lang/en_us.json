@@ -13,15 +13,39 @@
 
   "kit.doomsdayheroes.thor": "Thor",
   "kit.doomsdayheroes.doom": "Doctor Doom",
+  "kit.doomsdayheroes.mr_fantastic": "Mr. Fantastic",
+  "kit.doomsdayheroes.human_torch": "Human Torch",
+  "kit.doomsdayheroes.invisible_woman": "Invisible Woman",
+  "kit.doomsdayheroes.the_thing": "The Thing",
 
   "ability.doomsdayheroes.thor_lightning": "Bifrost Lightning",
-  "ability.doomsdayheroes.thor_leap": "Thunder Leap",
+  "ability.doomsdayheroes.thor_leap": "Thunder Sky-Smash",
   "ability.doomsdayheroes.thor_stormcall": "Stormcall Aura",
   "ability.doomsdayheroes.thor_godblast": "God-Blast",
   "ability.doomsdayheroes.doom_repulsor": "Arcane Repulsor",
   "ability.doomsdayheroes.doom_shield": "Doombot Shield",
   "ability.doomsdayheroes.doom_barrage": "Latverian Barrage",
   "ability.doomsdayheroes.doom_cataclysm": "Doomsday Cataclysm",
+
+  "ability.doomsdayheroes.elastic_grapple": "Elastic Grapple",
+  "ability.doomsdayheroes.elastic_sweep": "Stretch Sweep",
+  "ability.doomsdayheroes.elastic_tangle": "Tangle Lock",
+  "ability.doomsdayheroes.elastic_fist_slam": "Giant Fist Slam",
+
+  "ability.doomsdayheroes.torch_fireball": "Fireball Burst",
+  "ability.doomsdayheroes.torch_dash": "Flame Dash",
+  "ability.doomsdayheroes.torch_shield": "Solar Shield",
+  "ability.doomsdayheroes.torch_supernova": "Supernova",
+
+  "ability.doomsdayheroes.psionic_wave": "Psionic Wave",
+  "ability.doomsdayheroes.psionic_vanish": "Vanish",
+  "ability.doomsdayheroes.psionic_dome": "Force Dome",
+  "ability.doomsdayheroes.psionic_crush": "Gravity Crush",
+
+  "ability.doomsdayheroes.thing_slam": "Clobberin' Slam",
+  "ability.doomsdayheroes.thing_charge": "Boulder Charge",
+  "ability.doomsdayheroes.thing_unbreakable": "Unbreakable",
+  "ability.doomsdayheroes.thing_earthquake": "Earthquake",
 
   "key.category.doomsdayheroes.powers": "Doomsday Heroes",
   "key.doomsdayheroes.primary": "Primary Ability (R)",
@@ -44,5 +68,13 @@
   "message.doomsdayheroes.stormcall_active": "STORMCALL AURA!",
   "message.doomsdayheroes.godblast_active": "GOD-BLAST!",
   "message.doomsdayheroes.doom_shield_active": "DOOMBOT SHIELD!",
-  "message.doomsdayheroes.doom_cataclysm_active": "DOOMSDAY CATACLYSM!"
+  "message.doomsdayheroes.doom_cataclysm_active": "DOOMSDAY CATACLYSM!",
+  "message.doomsdayheroes.tangle_active": "TANGLE LOCK!",
+  "message.doomsdayheroes.solar_shield_active": "SOLAR SHIELD!",
+  "message.doomsdayheroes.supernova_active": "SUPERNOVA!",
+  "message.doomsdayheroes.vanish_active": "VANISHED!",
+  "message.doomsdayheroes.force_dome_active": "FORCE DOME!",
+  "message.doomsdayheroes.gravity_crush_active": "GRAVITY CRUSH!",
+  "message.doomsdayheroes.unbreakable_active": "UNBREAKABLE!",
+  "message.doomsdayheroes.earthquake_active": "EARTHQUAKE!"
 }

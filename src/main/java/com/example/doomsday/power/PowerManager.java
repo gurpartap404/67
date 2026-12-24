@@ -3,6 +3,7 @@ package com.example.doomsday.power;
 import com.example.doomsday.DoomsdayHeroes;
 import com.example.doomsday.item.ModItems;
 import com.example.doomsday.kit.DoomKit;
+import com.example.doomsday.kit.HumanTorchKit;
 import com.example.doomsday.kit.ThorKit;
 import com.example.doomsday.network.SyncPowerS2C;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -121,10 +122,12 @@ public final class PowerManager {
     public static boolean shouldGrantFlight(ServerPlayer player) {
         if (!player.isAlive()) return false;
         Identifier active = data(player).active;
-        if (ThorKit.ID.equals(active) || DoomKit.ID.equals(active)) return true;
+        if (ThorKit.ID.equals(active) || DoomKit.ID.equals(active) || HumanTorchKit.ID.equals(active)) return true;
         if (isWearingDoomArmor(player)) return true;
         return player.getMainHandItem().is(ModItems.STORMBREAKER_SHARD)
-                || player.getOffhandItem().is(ModItems.STORMBREAKER_SHARD);
+                || player.getOffhandItem().is(ModItems.STORMBREAKER_SHARD)
+                || player.getMainHandItem().is(ModItems.SOLAR_FLARE)
+                || player.getOffhandItem().is(ModItems.SOLAR_FLARE);
     }
 
     public static boolean isWearingDoomArmor(ServerPlayer player) {
@@ -224,7 +227,9 @@ public final class PowerManager {
         if (!ability.activate(player, power)) return;
 
         d.energy -= ability.energyCost();
-        d.cooldowns.put(ability.id(), ability.cooldownTicks());
+        if (ability.cooldownTicks() > 0) {
+            d.cooldowns.put(ability.id(), ability.cooldownTicks());
+        }
         d.instability = Math.min(PowerData.MAX, d.instability + ability.instabilityGain());
         if (d.instability >= PowerData.MAX) backlash(player, d);
         syncNow(player, d);
@@ -268,17 +273,25 @@ public final class PowerManager {
     }
 
     private static void spawnFlightParticles(ServerPlayer player, Identifier active) {
+        boolean torchVisual = HumanTorchKit.ID.equals(active)
+                || player.getMainHandItem().is(ModItems.SOLAR_FLARE)
+                || player.getOffhandItem().is(ModItems.SOLAR_FLARE);
         boolean doomVisual = DoomKit.ID.equals(active) || isWearingDoomArmor(player);
         boolean thorVisual = ThorKit.ID.equals(active)
                 || player.getMainHandItem().is(ModItems.STORMBREAKER_SHARD)
                 || player.getOffhandItem().is(ModItems.STORMBREAKER_SHARD);
-        if (!doomVisual && !thorVisual) return;
+        if (!torchVisual && !doomVisual && !thorVisual) return;
 
         ServerLevel level = player.level();
         double x = player.getX();
         double y = player.getY() + 0.1;
         double z = player.getZ();
-        if (doomVisual) {
+        if (torchVisual) {
+            level.sendParticles(ParticleTypes.FLAME, x, y, z, 4, 0.28, 0.1, 0.28, 0.04);
+            if (player.tickCount % 4 == 0) {
+                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 2, 0.2, 0.08, 0.2, 0.03);
+            }
+        } else if (doomVisual) {
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 2, 0.25, 0.08, 0.25, 0.02);
             if (player.tickCount % 4 == 0) {
                 level.sendParticles(ParticleTypes.WITCH, x, y, z, 1, 0.18, 0.08, 0.18, 0.02);

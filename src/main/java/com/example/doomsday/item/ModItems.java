@@ -2,6 +2,10 @@ package com.example.doomsday.item;
 
 import com.example.doomsday.DoomsdayHeroes;
 import com.example.doomsday.kit.DoomKit;
+import com.example.doomsday.kit.HumanTorchKit;
+import com.example.doomsday.kit.InvisibleWomanKit;
+import com.example.doomsday.kit.MrFantasticKit;
+import com.example.doomsday.kit.ThingKit;
 import com.example.doomsday.kit.ThorKit;
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
@@ -51,6 +55,12 @@ public final class ModItems {
     public static Item DOOM_LEGGINGS;
     public static Item DOOM_BOOTS;
 
+    // Fantastic Four artifacts
+    public static Item ELASTIC_SERUM;
+    public static Item SOLAR_FLARE;
+    public static Item PSIONIC_CORE;
+    public static Item COSMIC_STONE;
+
     public static void register() {
         // 1.0 base player damage + 20.0 = 21.0 total base attack damage
         // 4.0 base attack speed - 2.4 = 1.6 attack speed
@@ -84,9 +94,19 @@ public final class ModItems {
         DOOM_LEGGINGS = registerDoomArmorPiece("doom_leggings", EquipmentSlot.LEGS, EquipmentSlotGroup.LEGS, 7.0, 3.0);
         DOOM_BOOTS = registerDoomArmorPiece("doom_boots", EquipmentSlot.FEET, EquipmentSlotGroup.FEET, 4.0, 3.0);
 
+        // Non-consumable Fantastic Four artifacts
+        ELASTIC_SERUM = registerArtifact("elastic_serum", MrFantasticKit.ID);
+        SOLAR_FLARE = registerArtifact("solar_flare", HumanTorchKit.ID);
+        PSIONIC_CORE = registerArtifact("psionic_core", InvisibleWomanKit.ID);
+        COSMIC_STONE = registerArtifact("cosmic_stone", ThingKit.ID);
+
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(entries -> {
             entries.accept(STORMBREAKER_SHARD);
             entries.accept(LATVERIAN_MASK);
+            entries.accept(ELASTIC_SERUM);
+            entries.accept(SOLAR_FLARE);
+            entries.accept(PSIONIC_CORE);
+            entries.accept(COSMIC_STONE);
         });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> {
             entries.accept(STORMBREAKER_SHARD);
@@ -94,7 +114,20 @@ public final class ModItems {
             entries.accept(DOOM_CHESTPLATE);
             entries.accept(DOOM_LEGGINGS);
             entries.accept(DOOM_BOOTS);
+            entries.accept(ELASTIC_SERUM);
+            entries.accept(SOLAR_FLARE);
+            entries.accept(PSIONIC_CORE);
+            entries.accept(COSMIC_STONE);
         });
+    }
+
+    private static Item registerArtifact(String name, Identifier kitId) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, DoomsdayHeroes.id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key,
+                new ArtifactItem(new Item.Properties()
+                        .setId(key)
+                        .stacksTo(1)
+                        .component(KIT, kitId), false));
     }
 
     private static Item registerDoomArmorPiece(String name, EquipmentSlot slot, EquipmentSlotGroup group,

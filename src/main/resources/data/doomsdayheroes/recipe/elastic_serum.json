@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SGS",
+    "LPL",
+    "SGS"
+  ],
+  "key": {
+    "S": "minecraft:slime_ball",
+    "G": "minecraft:glass_bottle",
+    "L": "minecraft:lapis_lazuli",
+    "P": "minecraft:piston"
+  },
+  "result": {
+    "id": "doomsdayheroes:elastic_serum",
+    "count": 1
+  }
+}

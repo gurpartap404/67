@@ -249,16 +249,26 @@ public class DoomKit implements HeroKit {
     private static void spawnBeam(ServerLevel level, Vec3 from, Vec3 to, boolean barrage) {
         Vec3 diff = to.subtract(from);
         double dist = Math.min(diff.length(), 60.0);
-        int steps = Math.max(6, (int) (dist * 1.5));
+        int steps = Math.max(8, (int) (dist * 2.0));
         for (int i = 0; i <= steps; i++) {
             double t = (double) i / steps;
             double x = from.x + diff.x * t;
             double y = from.y + diff.y * t;
             double z = from.z + diff.z * t;
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 1, 0.05, 0.05, 0.05, 0.0);
-            if (i % 2 == 0) {
-                level.sendParticles(barrage ? ParticleTypes.FLAME : ParticleTypes.WITCH,
-                        x, y, z, 1, 0.04, 0.04, 0.04, 0.0);
+            if (barrage) {
+                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 1, 0.05, 0.05, 0.05, 0.0);
+                if (i % 2 == 0) {
+                    level.sendParticles(ParticleTypes.FLAME, x, y, z, 1, 0.04, 0.04, 0.04, 0.0);
+                }
+            } else {
+                // Thick continuous green eldritch-tech beam
+                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 2, 0.08, 0.08, 0.08, 0.02);
+                if (i % 2 == 0) {
+                    level.sendParticles(ParticleTypes.WITCH, x, y, z, 1, 0.06, 0.06, 0.06, 0.01);
+                }
+                if (i % 5 == 0) {
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 1, 0.05, 0.05, 0.05, 0.04);
+                }
             }
         }
     }
@@ -309,14 +319,14 @@ public class DoomKit implements HeroKit {
         }
     }
 
-    /** R — Arcane Repulsor: huge 60-block green eldritch beam (55 direct + 35 AoE explosion damage, 20t CD). */
+    /** R — Arcane Repulsor: zero-cooldown continuous 60-block green eldritch-tech beam (hold R to fire). */
     private static class ArcaneRepulsor implements Ability {
-        private static final double RANGE = 60.0, EXPLOSION_RADIUS = 4.6;
+        private static final double RANGE = 60.0, EXPLOSION_RADIUS = 3.8;
 
         public Identifier id() { return DoomsdayHeroes.id("doom_repulsor"); }
-        public int cooldownTicks() { return 20; }
-        public int energyCost() { return 18; }
-        public int instabilityGain() { return 16; }
+        public int cooldownTicks() { return 0; }
+        public int energyCost() { return 0; }
+        public int instabilityGain() { return 0; }
 
         public boolean activate(ServerPlayer player, float power) {
             ServerLevel level = player.level();
@@ -336,26 +346,25 @@ public class DoomKit implements HeroKit {
             Vec3 impact = entity != null ? entity.getEntity().position().add(0, 0.7, 0) : traceEnd;
 
             spawnBeam(level, eye.add(look.scale(0.9)), impact, false);
-            level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 5, 0.65, 0.45, 0.65, 0.0);
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, impact.x, impact.y, impact.z, 34, 1.3, 1.0, 1.3, 0.18);
-            level.sendParticles(ParticleTypes.WITCH, impact.x, impact.y, impact.z, 22, 1.0, 0.85, 1.0, 0.14);
-            level.sendParticles(ParticleTypes.SMOKE, impact.x, impact.y, impact.z, 16, 0.7, 0.5, 0.7, 0.1);
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.95F, 1.05F);
-            level.playSound(null, impact.x, impact.y, impact.z,
-                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.9F, 1.1F);
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, impact.x, impact.y, impact.z, 12, 0.65, 0.55, 0.65, 0.12);
+            level.sendParticles(ParticleTypes.WITCH, impact.x, impact.y, impact.z, 8, 0.5, 0.45, 0.5, 0.1);
+            if (player.tickCount % 4 == 0) {
+                level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 1, 0.25, 0.2, 0.25, 0.0);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.55F, 1.25F);
+            }
 
             LivingEntity direct = entity != null && entity.getEntity() instanceof LivingEntity le && le != player ? le : null;
             if (direct != null && direct.isAlive()) {
-                hurtMagicIgnoreInvuln(level, direct, player, 55.0F * power);
-                knockbackFrom(direct, eye, 1.55, 0.58);
+                hurtMagicIgnoreInvuln(level, direct, player, 28.0F * power);
+                knockbackFrom(direct, eye, 0.75, 0.24);
             }
 
-            float splash = 35.0F * power;
+            float splash = 18.0F * power;
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
                     new AABB(impact, impact).inflate(EXPLOSION_RADIUS), e -> e != player && e != direct && e.isAlive())) {
                 hurtMagicIgnoreInvuln(level, victim, player, splash);
-                knockbackFrom(victim, impact, 1.4, 0.56);
+                knockbackFrom(victim, impact, 0.65, 0.22);
             }
             return true;
         }

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "OCO",
+    "CDC",
+    "OCO"
+  ],
+  "key": {
+    "O": "minecraft:obsidian",
+    "C": "minecraft:copper_ingot",
+    "D": "minecraft:diamond"
+  },
+  "result": {
+    "id": "doomsdayheroes:cosmic_stone",
+    "count": 1
+  }
+}
