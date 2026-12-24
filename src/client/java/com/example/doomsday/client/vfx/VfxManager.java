@@ -74,6 +74,7 @@ public final class VfxManager {
     }
 
     public static void tick() {
+        ContinuousBeamRenderer.tick();
         Iterator<VfxInstance> it = ACTIVE.iterator();
         while (it.hasNext()) {
             if (it.next().tick()) it.remove();
@@ -93,11 +94,12 @@ public final class VfxManager {
     public static void clear() {
         ACTIVE.clear();
         SHIELD_TRAILS.clear();
+        ContinuousBeamRenderer.clear();
     }
 
     public static void render(PoseStack poseStack, Vec3 camPos, float partialTick,
                               MultiBufferSource.BufferSource bufferSource) {
-        if (ACTIVE.isEmpty() && SHIELD_TRAILS.isEmpty()) return;
+        if (ACTIVE.isEmpty() && SHIELD_TRAILS.isEmpty() && !ContinuousBeamRenderer.hasAnyActive()) return;
 
         Minecraft mc = Minecraft.getInstance();
         Matrix4f mat = poseStack.last().pose();
@@ -142,8 +144,9 @@ public final class VfxManager {
             bufferSource.endBatch(RenderTypes.debugQuads());
         }
 
-        // Pass 2: Fullbright additive glowing VFX (lightning, lasers, plasma, fire, rings, ribbons)
+        // Pass 2: Fullbright additive glowing VFX (persistent beams, lightning, rings, fire, ribbons)
         VertexConsumer glowVc = bufferSource.getBuffer(RenderTypes.lightning());
+        ContinuousBeamRenderer.renderAll(glowVc, mat, camPos, partialTick);
         for (VfxInstance fx : ACTIVE) {
             renderGlowEffect(mc, glowVc, mat, camPos, fx, partialTick);
         }

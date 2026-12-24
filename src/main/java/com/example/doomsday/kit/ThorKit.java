@@ -5,6 +5,7 @@ import com.example.doomsday.network.SpawnVfxS2C;
 import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
+import com.example.doomsday.power.BeamManager;
 import com.example.doomsday.power.HeroKit;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -422,18 +423,16 @@ public class ThorKit implements HeroKit {
             Vec3 start = eye.add(dir.scale(1.4));
             Vec3 end = start.add(dir.scale(LENGTH));
 
-            // Massive forward jagged lightning beam + parallel crackling arcs + descending bolts
-            SpawnVfxS2C.broadcast(level, VfxType.LIGHTNING_BOLT, start, end,
-                    0.55F, 0xFF4CC4FF, 15, 0.65F, -1);
-            SpawnVfxS2C.broadcast(level, VfxType.PLASMA_BEAM, start, end,
-                    0.42F, 0xFF70DAFF, 12, 0.0F, -1);
-            for (int i = 10; i <= 42; i += 10) {
+            // Persistent 22-tick continuous crackling sky-blue God-Blast beam that tracks Thor's view
+            BeamManager.startTimed(player, AbilitySlot.QUATERNARY, 0xFF4CC4FF, (float) LENGTH,
+                    22, 80.0F, HALF_WIDTH, true);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.LIGHTNING_RING, player.position().add(0, 0.2, 0),
+                    5.8F, 0xFF66D8FF, 16, 0.65F);
+            for (int i = 14; i <= 38; i += 12) {
                 Vec3 p = start.add(dir.scale(i));
                 spawnVisualBolt(level, p, 0.28F, 11, 0.0F);
                 level.sendParticles(ParticleTypes.EXPLOSION, p.x, p.y, p.z, 2, 0.5, 0.5, 0.5, 0.0);
             }
-            SpawnVfxS2C.broadcastPoint(level, VfxType.LIGHTNING_RING, player.position().add(0, 0.2, 0),
-                    5.5F, 0xFF66D8FF, 14, 0.0F);
 
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.65F);

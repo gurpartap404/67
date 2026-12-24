@@ -2,6 +2,7 @@ package com.example.doomsday.client;
 
 import com.example.doomsday.DoomsdayHeroes;
 import com.example.doomsday.client.render.ThrownVibraniumShieldRenderer;
+import com.example.doomsday.client.vfx.ContinuousBeamRenderer;
 import com.example.doomsday.client.vfx.ScreenShakeState;
 import com.example.doomsday.client.vfx.VfxManager;
 import com.example.doomsday.entity.ModEntities;
@@ -13,6 +14,8 @@ import com.example.doomsday.kit.InvisibleWomanKit;
 import com.example.doomsday.kit.IronManKit;
 import com.example.doomsday.kit.ThingKit;
 import com.example.doomsday.kit.ThorKit;
+import com.example.doomsday.network.BeamStateC2S;
+import com.example.doomsday.network.BeamStateS2C;
 import com.example.doomsday.network.SpawnVfxS2C;
 import com.example.doomsday.network.SyncHeroSuitS2C;
 import com.example.doomsday.network.SyncPowerS2C;
@@ -46,10 +49,15 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
     private static final Map<Integer, Identifier> REMOTE_SUITS = new HashMap<>();
     private static final Map<Identifier, Optional<ClientAsset.ResourceTexture>> SKIN_CACHE = new HashMap<>();
     private static ResourceManager lastResourceManager;
-    private static int rapidFireTickCooldown = 0;
+    private static boolean primaryBeamHeld = false;
+    private static int handAnimRefreshTicks = 0;
 
     static Identifier activeKit() {
         return state != null ? state.active().orElse(null) : null;
+    }
+
+    static boolean isPrimaryBeamHeld() {
+        return primaryBeamHeld;
     }
 
     static Identifier remoteHeroSuit(int entityId) {
@@ -181,23 +189,32 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             VfxManager.tick();
             ScreenShakeState.tick();
-            if (client.player == null) return;
+            PowerHud.tick();
+            if (client.player == null) {
+                if (primaryBeamHeld) primaryBeamHeld = false;
+                return;
+            }
             HeroHandAnimState.tick();
-            if (rapidFireTickCooldown > 0) rapidFireTickCooldown--;
+            if (handAnimRefreshTicks > 0) handAnimRefreshTicks--;
 
             if (isRapidPrimaryActive() && client.screen == null) {
-                // Zero-cooldown continuous fire while holding R (Doctor Doom & Iron Man)
-                boolean tapped = false;
-                while (ModKeys.PRIMARY.consumeClick()) {
-                    tapped = true;
+                // Drain queued taps and drive persistent state-driven beams (send ONLY on start/stop)
+                while (ModKeys.PRIMARY.consumeClick()) {}
+                boolean shouldHold = ModKeys.PRIMARY.isDown();
+                if (shouldHold != primaryBeamHeld) {
+                    primaryBeamHeld = shouldHold;
+                    ClientPlayNetworking.send(new BeamStateC2S(AbilitySlot.PRIMARY, shouldHold));
                 }
-                if ((ModKeys.PRIMARY.isDown() || tapped) && rapidFireTickCooldown <= 0) {
-                    ClientPlayNetworking.send(new UseAbilityC2S(AbilitySlot.PRIMARY));
+                if (primaryBeamHeld && handAnimRefreshTicks <= 0) {
                     triggerAbilityAnim(client, AbilitySlot.PRIMARY);
-                    rapidFireTickCooldown = 2;
+                    handAnimRefreshTicks = 4;
                 }
             } else {
-                rapidFireTickCooldown = 0;
+                if (primaryBeamHeld) {
+                    primaryBeamHeld = false;
+                    ClientPlayNetworking.send(new BeamStateC2S(AbilitySlot.PRIMARY, false));
+                }
+                handAnimRefreshTicks = 0;
                 while (ModKeys.PRIMARY.consumeClick()) {
                     ClientPlayNetworking.send(new UseAbilityC2S(AbilitySlot.PRIMARY));
                     triggerAbilityAnim(client, AbilitySlot.PRIMARY);
@@ -219,7 +236,14 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
             while (ModKeys.MENU.consumeClick()) client.setScreen(new PowerMenuScreen());
         });
 
-        ClientPlayNetworking.registerGlobalReceiver(SyncPowerS2C.TYPE, (payload, context) -> state = payload);
+        ClientPlayNetworking.registerGlobalReceiver(SyncPowerS2C.TYPE, (payload, context) -> {
+            Identifier prev = state != null ? state.active().orElse(null) : null;
+            Identifier next = payload.active().orElse(null);
+            state = payload;
+            if ((prev == null ? next != null : !prev.equals(next))) {
+                PowerHud.onKitChanged(next);
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(SyncHeroSuitS2C.TYPE, (payload, context) -> {
             if (payload.kit().isPresent()) {
                 REMOTE_SUITS.put(payload.entityId(), payload.kit().get());
@@ -228,15 +252,18 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(SpawnVfxS2C.TYPE, (payload, context) -> VfxManager.spawn(payload));
+        ClientPlayNetworking.registerGlobalReceiver(BeamStateS2C.TYPE, (payload, context) -> ContinuousBeamRenderer.handlePacket(payload));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             state = null;
             REMOTE_SUITS.clear();
             SKIN_CACHE.clear();
             lastResourceManager = null;
-            rapidFireTickCooldown = 0;
+            primaryBeamHeld = false;
+            handAnimRefreshTicks = 0;
             HeroHandAnimState.reset();
             VfxManager.clear();
             ScreenShakeState.reset();
+            PowerHud.reset();
         });
         HudElementRegistry.addLast(DoomsdayHeroes.id("power_hud"), PowerHud::render);
 

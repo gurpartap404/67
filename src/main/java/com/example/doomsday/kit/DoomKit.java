@@ -327,9 +327,8 @@ public class DoomKit implements HeroKit {
                     eye.distanceToSqr(traceEnd));
             Vec3 impact = entity != null ? entity.getEntity().position().add(0, 0.7, 0) : traceEnd;
 
-            spawnBeam(level, eye.add(look.scale(0.9)), impact, false);
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, impact.x, impact.y, impact.z, 12, 0.65, 0.55, 0.65, 0.12);
-            level.sendParticles(ParticleTypes.WITCH, impact.x, impact.y, impact.z, 8, 0.5, 0.45, 0.5, 0.1);
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, impact.x, impact.y, impact.z, 6, 0.45, 0.4, 0.45, 0.08);
+            level.sendParticles(ParticleTypes.WITCH, impact.x, impact.y, impact.z, 4, 0.35, 0.35, 0.35, 0.06);
             if (player.tickCount % 4 == 0) {
                 level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 1, 0.25, 0.2, 0.25, 0.0);
                 level.playSound(null, player.getX(), player.getY(), player.getZ(),

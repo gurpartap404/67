@@ -22,6 +22,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -63,9 +65,11 @@ public final class PowerManager {
             syncDoomArmor(player);
             broadcastHeroSuit(player, data(player).active);
             sendAllHeroSuitsTo(player);
+            BeamManager.sendAllActiveTo(player);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             ServerPlayer player = handler.getPlayer();
+            BeamManager.stopAll(player);
             HeroKit kit = KitRegistry.get(data(player).active);
             if (kit != null) kit.onRemove(player);
             disableFlight(player);
@@ -74,6 +78,7 @@ public final class PowerManager {
         });
 
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            BeamManager.stopAll(oldPlayer);
             PowerData d = data(newPlayer);
             HeroKit kit = KitRegistry.get(d.active);
             if (kit != null) kit.onRemove(oldPlayer);
@@ -117,6 +122,8 @@ public final class PowerManager {
     public static void select(ServerPlayer player, Identifier id) {
         PowerData d = data(player);
         if (id != null && (!d.unlocked.contains(id) || KitRegistry.get(id) == null)) return;
+        Identifier previous = d.active;
+        BeamManager.stopAll(player);
         HeroKit old = KitRegistry.get(d.active);
         if (old != null) old.onRemove(player);
         d.active = id;
@@ -125,7 +132,44 @@ public final class PowerManager {
         syncDoomArmor(player);
         syncFlightFor(player, true);
         broadcastHeroSuit(player, id);
+        if ((previous == null ? id != null : !previous.equals(id))) {
+            playSuitUpTransition(player, id);
+        }
         syncNow(player, d);
+    }
+
+    private static void playSuitUpTransition(ServerPlayer player, Identifier kitId) {
+        ServerLevel level = player.level();
+        Vec3 pos = player.position();
+        int accent = kitAccentColor(kitId);
+        SpawnVfxS2C.broadcastPoint(level, VfxType.KINETIC_RING, pos.add(0, 0.25, 0),
+                3.8F, accent, 14, 0.16F);
+        SpawnVfxS2C.broadcastPoint(level, VfxType.KINETIC_RING, pos.add(0, 1.05, 0),
+                2.6F, 0xFFFFFFFF, 10, 0.0F);
+        if (kitId != null) {
+            level.playSound(null, pos.x, pos.y, pos.z,
+                    SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.PLAYERS, 0.9F, 1.15F);
+            level.playSound(null, pos.x, pos.y, pos.z,
+                    SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.7F, 1.35F);
+        } else {
+            level.playSound(null, pos.x, pos.y, pos.z,
+                    SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.65F, 1.25F);
+        }
+    }
+
+    private static int kitAccentColor(Identifier id) {
+        if (id == null) return 0xFFAAAAAA;
+        return switch (id.getPath()) {
+            case "thor" -> 0xFF55C8FF;
+            case "doom" -> 0xFF32FF72;
+            case "iron_man" -> 0xFF42E8FF;
+            case "captain_america" -> 0xFF4A90FF;
+            case "human_torch" -> 0xFFFF6E1A;
+            case "invisible_woman" -> 0xFF9AF2FF;
+            case "mr_fantastic" -> 0xFF4B9EFF;
+            case "the_thing" -> 0xFFFF962B;
+            default -> 0xFFFFFFFF;
+        };
     }
 
     private static void broadcastHeroSuit(ServerPlayer target, Identifier activeKit) {
@@ -271,6 +315,7 @@ public final class PowerManager {
 
         HeroKit kit = KitRegistry.get(d.active);
         if (kit != null) kit.tick(player);
+        BeamManager.tick(player);
 
         syncDoomArmor(player);
         syncFlightFor(player, false);

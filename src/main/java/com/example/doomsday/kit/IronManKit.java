@@ -5,6 +5,7 @@ import com.example.doomsday.network.SpawnVfxS2C;
 import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
+import com.example.doomsday.power.BeamManager;
 import com.example.doomsday.power.HeroKit;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -213,9 +214,8 @@ public class IronManKit implements HeroKit {
                     eye.distanceToSqr(traceEnd));
             Vec3 impact = entity != null ? entity.getEntity().position().add(0, 0.7, 0) : traceEnd;
 
-            spawnTrail(level, eye.add(look.scale(0.9)), impact, false);
-            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, impact.x, impact.y, impact.z, 10, 0.4, 0.35, 0.4, 0.14);
-            level.sendParticles(ParticleTypes.END_ROD, impact.x, impact.y, impact.z, 4, 0.25, 0.25, 0.25, 0.05);
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, impact.x, impact.y, impact.z, 6, 0.3, 0.3, 0.3, 0.12);
+            level.sendParticles(ParticleTypes.END_ROD, impact.x, impact.y, impact.z, 2, 0.2, 0.2, 0.2, 0.04);
             if (player.tickCount % 4 == 0) {
                 level.playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.45F, 1.9F);
@@ -231,6 +231,7 @@ public class IronManKit implements HeroKit {
                 hurtMagic(level, victim, player, 12.0F * power);
                 knockbackFrom(victim, impact, 0.45, 0.15);
             }
+            // Visual beam is rendered persistently every frame via BeamStateS2C + ContinuousBeamRenderer
             return true;
         }
     }
@@ -285,7 +286,7 @@ public class IronManKit implements HeroKit {
         }
     }
 
-    /** C — Unibeam: piercing 50-block chest beam hitting every enemy in a line for 85 magic damage. */
+    /** C — Unibeam: persistent 24-tick continuous piercing 50-block chest beam (85 initial + pulsing magic dmg). */
     private static class Unibeam implements Ability {
         private static final double RANGE = 50.0;
 
@@ -298,32 +299,11 @@ public class IronManKit implements HeroKit {
             ServerLevel level = player.level();
             Vec3 chest = player.position().add(0, player.getBbHeight() * 0.65, 0);
             Vec3 look = player.getLookAngle().normalize();
-            Vec3 end = chest.add(look.scale(RANGE));
 
-            SpawnVfxS2C.broadcast(level, VfxType.PLASMA_BEAM, chest.add(look.scale(0.8)), end,
-                    0.50F, 0xFF42E8FF, 16, 0.68F, -1);
-            SpawnVfxS2C.broadcast(level, VfxType.KINETIC_RING, chest.add(look.scale(1.6)), end,
-                    4.2F, 0xFFB8F6FF, 12, 0.0F, -1);
-
-            int steps = (int) (RANGE * 2);
-            Set<UUID> hit = new HashSet<>();
-            float damage = 85.0F * power;
-
-            for (int i = 1; i <= steps; i++) {
-                Vec3 pt = chest.add(look.scale(i * 0.5));
-                if (i % 10 == 0) {
-                    level.sendParticles(ParticleTypes.EXPLOSION, pt.x, pt.y, pt.z, 1, 0.3, 0.3, 0.3, 0.0);
-                }
-                for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
-                        new AABB(pt, pt).inflate(2.2), e -> e != player && e.isAlive())) {
-                    if (hit.add(victim.getUUID())) {
-                        hurtMagic(level, victim, player, damage);
-                        victim.setDeltaMovement(look.scale(1.8).add(0, 0.55, 0));
-                        victim.hurtMarked = true;
-                    }
-                }
-            }
-
+            BeamManager.startTimed(player, AbilitySlot.QUATERNARY, 0xFF42E8FF, (float) RANGE,
+                    24, 85.0F, 2.2, false);
+            SpawnVfxS2C.broadcast(level, VfxType.KINETIC_RING, chest.add(look.scale(1.2)), chest.add(look.scale(4.5)),
+                    4.2F, 0xFFB8F6FF, 14, 0.72F, -1);
             level.playSound(null, chest.x, chest.y, chest.z,
                     SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0F, 1.25F);
             level.playSound(null, chest.x, chest.y, chest.z,
