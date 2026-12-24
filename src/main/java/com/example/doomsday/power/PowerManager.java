@@ -5,6 +5,7 @@ import com.example.doomsday.item.ModItems;
 import com.example.doomsday.kit.DoomKit;
 import com.example.doomsday.kit.HumanTorchKit;
 import com.example.doomsday.kit.ThorKit;
+import com.example.doomsday.network.SyncHeroSuitS2C;
 import com.example.doomsday.network.SyncPowerS2C;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -30,6 +31,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -58,12 +60,15 @@ public final class PowerManager {
             if (kit != null) kit.onEquip(player);
             syncFlightFor(player, true);
             syncDoomArmor(player);
+            broadcastHeroSuit(player, data(player).active);
+            sendAllHeroSuitsTo(player);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             ServerPlayer player = handler.getPlayer();
             HeroKit kit = KitRegistry.get(data(player).active);
             if (kit != null) kit.onRemove(player);
             disableFlight(player);
+            broadcastHeroSuit(player, null);
             LAST_SENT.remove(player.getUUID());
         });
 
@@ -72,6 +77,7 @@ public final class PowerManager {
             HeroKit kit = KitRegistry.get(d.active);
             if (kit != null) kit.onRemove(oldPlayer);
             disableFlight(oldPlayer);
+            broadcastHeroSuit(oldPlayer, null);
             if (!alive) { // a real death, not returning from the End
                 d.energy = PowerData.MAX;
                 d.instability = 0;
@@ -81,6 +87,7 @@ public final class PowerManager {
             if (kit != null) kit.onEquip(newPlayer);
             syncFlightFor(newPlayer, true);
             syncDoomArmor(newPlayer);
+            broadcastHeroSuit(newPlayer, d.active);
         });
 
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
@@ -116,7 +123,28 @@ public final class PowerManager {
         if (next != null) next.onEquip(player);
         syncDoomArmor(player);
         syncFlightFor(player, true);
+        broadcastHeroSuit(player, id);
         syncNow(player, d);
+    }
+
+    private static void broadcastHeroSuit(ServerPlayer target, Identifier activeKit) {
+        if (target.level().getServer() == null) return;
+        SyncHeroSuitS2C pkt = new SyncHeroSuitS2C(target.getId(), Optional.ofNullable(activeKit));
+        for (ServerPlayer viewer : target.level().getServer().getPlayerList().getPlayers()) {
+            if (ServerPlayNetworking.canSend(viewer, SyncHeroSuitS2C.TYPE)) {
+                ServerPlayNetworking.send(viewer, pkt);
+            }
+        }
+    }
+
+    private static void sendAllHeroSuitsTo(ServerPlayer viewer) {
+        if (viewer.level().getServer() == null || !ServerPlayNetworking.canSend(viewer, SyncHeroSuitS2C.TYPE)) return;
+        for (ServerPlayer other : viewer.level().getServer().getPlayerList().getPlayers()) {
+            Identifier kit = data(other).active;
+            if (kit != null) {
+                ServerPlayNetworking.send(viewer, new SyncHeroSuitS2C(other.getId(), Optional.of(kit)));
+            }
+        }
     }
 
     public static boolean shouldGrantFlight(ServerPlayer player) {

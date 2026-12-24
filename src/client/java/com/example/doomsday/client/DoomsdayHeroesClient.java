@@ -3,6 +3,7 @@ package com.example.doomsday.client;
 import com.example.doomsday.DoomsdayHeroes;
 import com.example.doomsday.entity.ModEntities;
 import com.example.doomsday.kit.DoomKit;
+import com.example.doomsday.network.SyncHeroSuitS2C;
 import com.example.doomsday.network.SyncPowerS2C;
 import com.example.doomsday.network.UseAbilityC2S;
 import com.example.doomsday.power.AbilitySlot;
@@ -15,11 +16,24 @@ import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRe
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.resources.Identifier;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class DoomsdayHeroesClient implements ClientModInitializer {
     /** Latest state from the server, or null. */
     static SyncPowerS2C state;
+    private static final Map<Integer, Identifier> REMOTE_SUITS = new HashMap<>();
     private static int doomBeamTickCooldown = 0;
+
+    static Identifier activeKit() {
+        return state != null ? state.active().orElse(null) : null;
+    }
+
+    static Identifier remoteHeroSuit(int entityId) {
+        return REMOTE_SUITS.get(entityId);
+    }
 
     static boolean isDoomActive() {
         return state != null && state.active().map(DoomKit.ID::equals).orElse(false);
@@ -55,8 +69,16 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
         });
 
         ClientPlayNetworking.registerGlobalReceiver(SyncPowerS2C.TYPE, (payload, context) -> state = payload);
+        ClientPlayNetworking.registerGlobalReceiver(SyncHeroSuitS2C.TYPE, (payload, context) -> {
+            if (payload.kit().isPresent()) {
+                REMOTE_SUITS.put(payload.entityId(), payload.kit().get());
+            } else {
+                REMOTE_SUITS.remove(payload.entityId());
+            }
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             state = null;
+            REMOTE_SUITS.clear();
             doomBeamTickCooldown = 0;
         });
         HudElementRegistry.addLast(DoomsdayHeroes.id("power_hud"), PowerHud::render);
@@ -66,7 +88,7 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
 
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, registrationHelper, context) -> {
             if (entityRenderer instanceof AvatarRenderer<?> avatarRenderer) {
-                registrationHelper.register(new DoomArmorLayer(avatarRenderer));
+                registrationHelper.register(new HeroArmorLayer(avatarRenderer));
             }
         });
     }

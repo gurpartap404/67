@@ -48,6 +48,16 @@ public final class ModItems {
 
     public static final ResourceKey<EquipmentAsset> DOOM_EQUIPMENT_ASSET =
             ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("doom"));
+    public static final ResourceKey<EquipmentAsset> THOR_EQUIPMENT_ASSET =
+            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("thor"));
+    public static final ResourceKey<EquipmentAsset> MR_FANTASTIC_EQUIPMENT_ASSET =
+            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("mr_fantastic"));
+    public static final ResourceKey<EquipmentAsset> HUMAN_TORCH_EQUIPMENT_ASSET =
+            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("human_torch"));
+    public static final ResourceKey<EquipmentAsset> INVISIBLE_WOMAN_EQUIPMENT_ASSET =
+            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("invisible_woman"));
+    public static final ResourceKey<EquipmentAsset> THE_THING_EQUIPMENT_ASSET =
+            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("the_thing"));
 
     public static Item STORMBREAKER_SHARD;
     public static Item LATVERIAN_MASK;

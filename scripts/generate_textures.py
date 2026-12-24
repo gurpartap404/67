@@ -367,6 +367,8 @@ def generate_all():
         print(f"Generated {p.relative_to(p.parents[6])} ({im.size[0]}x{im.size[1]} {im.mode})")
 
     generate_doom_textures()
+    generate_extra_hero_suits()
+    ensure_item_and_equipment_jsons()
 
 
 def _fill(px, x0, y0, w, h, color):
@@ -780,6 +782,414 @@ def generate_doom_textures():
     skin_path = ENTITY_DIR / "doom_skin.png"
     skin.save(skin_path)
     print(f"Generated {skin_path.relative_to(skin_path.parents[6])} (64x64 RGBA)")
+
+
+def _paint_standard_box_faces(px, x0, y0, top_col, bot_col, front_rows, right_rows, left_rows, back_rows, pal):
+    _fill(px, x0 + 4, y0, 4, 4, top_col)
+    _fill(px, x0 + 8, y0, 4, 4, bot_col)
+    _draw_pattern(px, x0, y0 + 4, right_rows, pal)
+    _draw_pattern(px, x0 + 4, y0 + 4, front_rows, pal)
+    _draw_pattern(px, x0 + 8, y0 + 4, left_rows, pal)
+    _draw_pattern(px, x0 + 12, y0 + 4, back_rows, pal)
+
+
+def _paint_head(px, top_rows, bot_col, front_rows, right_rows, left_rows, back_rows, pal, hat_overlay=None):
+    _draw_pattern(px, 8, 0, top_rows, pal)
+    _fill(px, 16, 0, 8, 8, bot_col)
+    _draw_pattern(px, 0, 8, right_rows, pal)
+    _draw_pattern(px, 8, 8, front_rows, pal)
+    _draw_pattern(px, 16, 8, left_rows, pal)
+    _draw_pattern(px, 24, 8, back_rows, pal)
+    if hat_overlay:
+        htop, hfront, hright, hleft, hback = hat_overlay
+        if htop:
+            _draw_pattern(px, 40, 0, htop, pal)
+        if hfront:
+            _draw_pattern(px, 40, 8, hfront, pal)
+        if hright:
+            _draw_pattern(px, 32, 8, hright, pal)
+        if hleft:
+            _draw_pattern(px, 48, 8, hleft, pal)
+        if hback:
+            _draw_pattern(px, 56, 8, hback, pal)
+
+
+def _paint_torso(px, top_col, bot_col, front_rows, right_rows, left_rows, back_rows, pal, overlay=None):
+    _fill(px, 20, 16, 8, 4, top_col)
+    _fill(px, 28, 16, 8, 4, bot_col)
+    _draw_pattern(px, 16, 20, right_rows, pal)
+    _draw_pattern(px, 20, 20, front_rows, pal)
+    _draw_pattern(px, 28, 20, left_rows, pal)
+    _draw_pattern(px, 32, 20, back_rows, pal)
+    if overlay:
+        ofront, oright, oleft, oback = overlay
+        if ofront:
+            _draw_pattern(px, 20, 36, ofront, pal)
+        if oright:
+            _draw_pattern(px, 16, 36, oright, pal)
+        if oleft:
+            _draw_pattern(px, 28, 36, oleft, pal)
+        if oback:
+            _draw_pattern(px, 32, 36, oback, pal)
+
+
+def _save_hero_suit(name, pal, head_spec, torso_spec, arm_rows, arm_top, arm_bot, leg_rows, leg_top, leg_bot,
+                    leggings_rows, leggings_torso_front, leggings_torso_side, leggings_torso_back,
+                    arm_overlay=None, leg_overlay=None):
+    """Save 64x32 humanoid armor, 64x32 leggings, and 64x64 full-body skin overlay for a hero."""
+    top_rows, hbot, hfront, hright, hleft, hback, hat_overlay = head_spec
+    ttop, tbot, tfront, tright, tleft, tback, torso_overlay = torso_spec
+
+    # 1. Layer 1 / humanoid equipment (64x32)
+    l1 = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    px1 = l1.load()
+    _paint_head(px1, top_rows, hbot, hfront, hright, hleft, hback, pal, hat_overlay=hat_overlay)
+    _paint_torso(px1, ttop, tbot, tfront, tright, tleft, tback, pal, overlay=None)
+    _paint_standard_box_faces(px1, 40, 16, arm_top, arm_bot, arm_rows, arm_rows, arm_rows, arm_rows, pal)
+    _paint_standard_box_faces(px1, 0, 16, leg_top, leg_bot, leg_rows, leg_rows, leg_rows, leg_rows, pal)
+    p1 = EQUIP_HUMANOID_DIR / f"{name}.png"
+    l1.save(p1)
+    print(f"Generated {p1.relative_to(p1.parents[6])} (64x32 RGBA)")
+
+    # 2. Layer 2 / humanoid leggings (64x32)
+    l2 = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    px2 = l2.load()
+    _draw_pattern(px2, 20, 20, leggings_torso_front, pal)
+    _draw_pattern(px2, 16, 20, leggings_torso_side, pal)
+    _draw_pattern(px2, 28, 20, leggings_torso_side, pal)
+    _draw_pattern(px2, 32, 20, leggings_torso_back, pal)
+    _paint_standard_box_faces(px2, 0, 16, leg_top, leg_bot, leggings_rows, leggings_rows, leggings_rows, leggings_rows, pal)
+    p2 = EQUIP_LEGGINGS_DIR / f"{name}.png"
+    l2.save(p2)
+    print(f"Generated {p2.relative_to(p2.parents[6])} (64x32 RGBA)")
+
+    # 3. Full-body 64x64 player skin overlay
+    sk = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    pxs = sk.load()
+    _paint_head(pxs, top_rows, hbot, hfront, hright, hleft, hback, pal, hat_overlay=hat_overlay)
+    _paint_torso(pxs, ttop, tbot, tfront, tright, tleft, tback, pal, overlay=torso_overlay)
+    _paint_standard_box_faces(pxs, 40, 16, arm_top, arm_bot, arm_rows, arm_rows, arm_rows, arm_rows, pal)
+    _paint_standard_box_faces(pxs, 32, 48, arm_top, arm_bot, arm_rows, arm_rows, arm_rows, arm_rows, pal)
+    _paint_standard_box_faces(pxs, 0, 16, leg_top, leg_bot, leg_rows, leg_rows, leg_rows, leg_rows, pal)
+    _paint_standard_box_faces(pxs, 16, 48, leg_top, leg_bot, leg_rows, leg_rows, leg_rows, leg_rows, pal)
+    if arm_overlay:
+        for fx in (0, 4, 8, 12):
+            _draw_pattern(pxs, 40 + fx, 36, arm_overlay, pal)
+            _draw_pattern(pxs, 48 + fx, 52, arm_overlay, pal)
+    if leg_overlay:
+        for fx in (0, 4, 8, 12):
+            _draw_pattern(pxs, 0 + fx, 36, leg_overlay, pal)
+            _draw_pattern(pxs, 0 + fx, 52, leg_overlay, pal)
+    ps = ENTITY_DIR / f"{name}_skin.png"
+    sk.save(ps)
+    print(f"Generated {ps.relative_to(ps.parents[6])} (64x64 RGBA)")
+
+
+def generate_extra_hero_suits():
+    for d in (EQUIP_HUMANOID_DIR, EQUIP_LEGGINGS_DIR, ENTITY_DIR):
+        d.mkdir(parents=True, exist_ok=True)
+
+    # ── THOR: Dark metallic Asgardian armor, 6 silver discs, crimson cape, winged helm ──
+    thor_pal = {
+        "k": (18, 22, 30, 255),      # obsidian trim
+        "D": (34, 42, 56, 255),      # dark Asgardian gunmetal
+        "M": (56, 68, 86, 255),      # slate metal
+        "S": (172, 188, 206, 255),   # bright silver disc / wing
+        "L": (228, 238, 248, 255),   # specular silver shine
+        "R": (166, 24, 30, 255),     # crimson cape
+        "r": (110, 14, 18, 255),     # dark cape fold
+        "H": (212, 46, 52, 255),     # cape highlight
+        "B": (62, 198, 255, 255),    # storm cyan eye / rune glow
+        "W": (224, 248, 255, 255),   # bright lightning eye core
+        "G": (218, 178, 66, 255),    # subtle gold buckle
+    }
+    _save_hero_suit(
+        "thor", thor_pal,
+        head_spec=(
+            ["kDDSSDDk", "DMLLLLMD", "DSMMMMMD", "DMMMMMMD", "DMMMMMMD", "DSMMMMMD", "DMLLLLMD", "kDDSSDDk"],
+            thor_pal["k"],
+            ["kDDLLDDk", "DSMMMMMD", "DMk..kMD", "DBW..WBD", "DS....SD", "kD....Dk", "kDD..DDk", ".k....k."],
+            ["kDDSSDDk", "DMLSSSMD", "DMLLSLMD", "DSSMMMSD", "DMMSSMMD", "kDMSSMDk", "kDDMMDDk", ".kDDDDk."],
+            ["kDDSSDDk", "DMSSSLMD", "DMLSLMMD", "DSSMMMSD", "DMMSSMMD", "kDMSSMDk", "kDDMMDDk", ".kDDDDk."],
+            ["kDDSSDDk", "DMLLLLMD", "DSSMMSSD", "DMMSSMMD", "DMMMMMMD", "kDDSSDDk", "kDDMMDDk", ".kDDDDk."],
+            (
+                ["..L..L..", ".SL..LS.", ".SM..MS.", "........", "........", "........", "........", "........"],
+                ["L.SSSS.L", "S......S", "........", "........", "........", "........", "........", "........"],
+                ["....LL..", "...SLLS.", "..SSLLS.", "..SMMMS.", ".kS..Sk.", "........", "........", "........"],
+                ["..LL....", ".SLLS...", ".SLLSS..", ".SMMMS..", ".kS..Sk.", "........", "........", "........"],
+                ["L.SSSS.L", "SSMMMMSS", "kDDSSDDk", "........", "........", "........", "........", "........"],
+            ),
+        ),
+        torso_spec=(
+            thor_pal["R"], thor_pal["k"],
+            ["RDMSSMDR", "RSLDDLSR", "DMSkDMMD", "DSMDDSMD", "DMMDDMMD", "DSMDDSMD", "DMMDDMMD", "kDGSSGDk", "kDMSSMDk", "DMSMMDMD", "DMMSSMMD", "kDDDDDDk"],
+            ["RRMD", "RLMD", "DMMD", "DSMD", "DMMD", "DSMD", "DMMD", "kDDk", "DMMD", "DMMD", "kDDk", "kkkk"],
+            ["DMRR", "DMLR", "DMMD", "DMSD", "DMMD", "DMSD", "DMMD", "kDDk", "DMMD", "DMMD", "kDDk", "kkkk"],
+            ["rRHHHHRr", "RRrHHrRR", "RHrRRrHR", "RHrRRrHR", "RHrRRrHR", "RRrHHrRR", "RRrHHrRR", "RHrRRrHR", "RHrRRrHR", "RHrRRrHR", "RRrHHrRR", "rRHHHHRr"],
+            (
+                ["RS....SR", "SL....LS", "........", "........", "........", "........", "........", "..GSSG..", "........", "........", "........", "........"],
+                ["rR..", "rR..", "....", "....", "....", "....", "....", "....", "....", "....", "....", "...."],
+                ["..Rr", "..Rr", "....", "....", "....", "....", "....", "....", "....", "....", "....", "...."],
+                ["rRHHHHRr", "RRrHHrRR", "RHrRRrHR", "RHrRRrHR", "RHrRRrHR", "RRrHHrRR", "RRrHHrRR", "RHrRRrHR", "RHrRRrHR", "RHrRRrHR", "RRrHHrRR", "rRHHHHRr"],
+            ),
+        ),
+        arm_rows=["SMMS", "DMMD", "kDDk", "SMMS", "DMMD", "BSSB", "SMMS", "DMMD", "LSSL", "DMMD", "kSSk", "kkkk"],
+        arm_top=thor_pal["S"], arm_bot=thor_pal["k"],
+        leg_rows=["DMMD", "DMMD", "DMMD", "DMMD", "kSSk", "DMMD", "SMMS", "LSSL", "SMMS", "DMMD", "LSSL", "kkkk"],
+        leg_top=thor_pal["D"], leg_bot=thor_pal["k"],
+        leggings_rows=["DMMD", "SMMS", "DMMD", "DMMD", "kSSk", "DMMD", "DMMD", "kDDk", "....", "....", "....", "...."],
+        leggings_torso_front=["........"] * 7 + ["kDGSSGDk", "kDMSSMDk", "DMSMMDMD", "DMMSSMMD", "kDDDDDDk"],
+        leggings_torso_side=["...."] * 7 + ["kDDk", "DMMD", "DMMD", "kDDk", "kkkk"],
+        leggings_torso_back=["........"] * 7 + ["rRHHHHRr", "RRrHHrRR", "RHrRRrHR", "RHrRRrHR", "rRHHHHRr"],
+        arm_overlay=["SLSS", "....", "....", "....", "....", "B..B", "....", "....", "LSSL", "....", "....", "...."],
+        leg_overlay=["....", "....", "....", "....", "SLLS", "....", "....", "SLLS", "MSSM", "....", "....", "...."],
+    )
+
+    # ── MR. FANTASTIC: Blue & white Fantastic Four jumpsuit, black boots/gloves, '4' emblem ──
+    mf_pal = {
+        "k": (18, 22, 28, 255),      # black gloves/boots/emblem outline
+        "d": (24, 30, 38, 255),      # dark charcoal highlight
+        "b": (14, 58, 138, 255),     # deep F4 blue shadow
+        "B": (26, 98, 206, 255),     # iconic F4 royal blue
+        "L": (58, 138, 236, 255),    # blue suit highlight
+        "W": (242, 246, 252, 255),   # crisp F4 white collar / belt / emblem
+        "S": (198, 210, 226, 255),   # soft white shade
+        "T": (188, 198, 212, 255),   # Reed's silver temples
+        "C": (82, 186, 255, 255),    # subtle cyan elastic seam
+    }
+    _save_hero_suit(
+        "mr_fantastic", mf_pal,
+        head_spec=(
+            ["........"] * 8,
+            (0, 0, 0, 0),
+            ["........"] * 8,
+            ["........", "........", "........", "TT......", "TT......", "........", "........", "........"],
+            ["........", "........", "........", "......TT", "......TT", "........", "........", "........"],
+            ["........"] * 8,
+            (None, None, None, None, None),
+        ),
+        torso_spec=(
+            mf_pal["W"], mf_pal["b"],
+            ["bWWSSWWb", "BLkWkWLB", "BLkWkWLB", "BLkkkkLB", "BLWWkWLB", "BLWWkWLB", "BLWWWWLB", "bBBLLBBb", "SSSSSSSS", "WWWWWWWW", "bBBBBBBb", "bBLBBLBb"],
+            ["bWWb", "BLLB", "BBBB", "BBBB", "BBBB", "BBBB", "BBBB", "bBBb", "SSSS", "WWWW", "BBBB", "bBBb"],
+            ["bWWb", "BLLB", "BBBB", "BBBB", "BBBB", "BBBB", "BBBB", "bBBb", "SSSS", "WWWW", "BBBB", "bBBb"],
+            ["bWWSSWWb", "bBLLLLBb", "BLBBBBLB", "BBBBBBBB", "bBLBBLBb", "BBBBBBBB", "bBBBBBBb", "bBLBBLBb", "SSSSSSSS", "WWWWWWWW", "bBBBBBBb", "bBLBBLBb"],
+            (
+                ["..W..W..", "...WW...", "........", "........", "........", "........", "........", "........", "........", "WWWWWWWW", "........", "........"],
+                None, None, None,
+            ),
+        ),
+        arm_rows=["BLLB", "BBBB", "bBBb", "BBBB", "BLLB", "BBBB", "SSSS", "WWWW", "kddk", "kkkk", "kddk", "kkkk"],
+        arm_top=mf_pal["L"], arm_bot=mf_pal["k"],
+        leg_rows=["bBBb", "BBBB", "BLLB", "BBBB", "bBBb", "BBBB", "SSSS", "WWWW", "kddk", "kkkk", "kddk", "kkkk"],
+        leg_top=mf_pal["B"], leg_bot=mf_pal["k"],
+        leggings_rows=["bBBb", "BBBB", "BLLB", "BBBB", "bBBb", "BBBB", "bBBb", "kddk", "....", "....", "....", "...."],
+        leggings_torso_front=["........"] * 7 + ["bBBLLBBb", "SSSSSSSS", "WWWWWWWW", "bBBBBBBb", "bBLBBLBb"],
+        leggings_torso_side=["...."] * 7 + ["bBBb", "SSSS", "WWWW", "BBBB", "bBBb"],
+        leggings_torso_back=["........"] * 7 + ["bBLBBLBb", "SSSSSSSS", "WWWWWWWW", "bBBBBBBb", "bBLBBLBb"],
+        arm_overlay=["....", "....", "....", "....", "....", "....", "WWWW", "....", "k..k", "....", "....", "...."],
+        leg_overlay=["....", "....", "....", "....", "....", "....", "WWWW", "....", "kddk", "....", "....", "...."],
+    )
+
+    # ── HUMAN TORCH: Blazing orange-red glowing Fantastic Four suit with flame highlights ──
+    ht_pal = {
+        "k": (96, 18, 8, 255),       # deep charred crimson outline
+        "R": (176, 36, 12, 255),     # fiery red-orange base
+        "O": (236, 92, 16, 255),     # blazing orange suit
+        "F": (255, 162, 24, 255),    # bright flame gold
+        "Y": (255, 224, 68, 255),    # solar yellow highlight
+        "W": (255, 252, 214, 255),   # white-hot flame core / '4'
+    }
+    _save_hero_suit(
+        "human_torch", ht_pal,
+        head_spec=(
+            ["kROFFORk", "ROFYYFOR", "OFYWWYFO", "FYWWWWYF", "FYWWWWYF", "OFYWWYFO", "ROFYYFOR", "kROFFORk"],
+            ht_pal["k"],
+            ["kROFFORk", "OFYWWYFO", "OOFOOFOO", "OOWOOWOO", "ROFYYFOR", "OOFFFFOO", "kROOFORk", "kROFFORk"],
+            ["kROFFORk", "ROFYYFOR", "OFYWWYFO", "OFFYYFFO", "ROOFFOOR", "kROFFORk", "kROOOORk", "kkROORkk"],
+            ["kROFFORk", "ROFYYFOR", "OFYWWYFO", "OFFYYFFO", "ROOFFOOR", "kROFFORk", "kROOOORk", "kkROORkk"],
+            ["kROFFORk", "ROFYYFOR", "OFYWWYFO", "FYWWWWYF", "OFYWWYFO", "ROFYYFOR", "kROFFORk", "kkROORkk"],
+            (
+                ["Y.F..F.Y", ".Y.WW.Y.", "..FYYF..", "F..YY..F", "Y......Y", "..F..F..", "F.Y..Y.F", "Y..FF..Y"],
+                ["Y.F..F.Y", "F......F", "........", "........", "........", "........", "........", "........"],
+                ["Y.F..F.Y", "F.Y..Y.F", "........", "........", "........", "........", "........", "........"],
+                ["Y.F..F.Y", "F.Y..Y.F", "........", "........", "........", "........", "........", "........"],
+                ["Y.F..F.Y", "F.Y..Y.F", "........", "........", "........", "........", "........", "........"],
+            ),
+        ),
+        torso_spec=(
+            ht_pal["F"], ht_pal["k"],
+            ["kRFFFFRk", "ROkYkYOR", "OFkYkYFO", "OFkkkkFO", "OFYYkYFO", "OFYYkYFO", "ROYYYYOR", "kROFFORk", "FFFFFFFF", "YYYYYYYY", "kROFFORk", "ROFYYFOR"],
+            ["kROk", "ROFR", "OFYO", "OFYO", "ROFR", "OFYO", "ROFR", "kROk", "FFFF", "YYYY", "ROFR", "kROk"],
+            ["kROk", "ROFR", "OFYO", "OFYO", "ROFR", "OFYO", "ROFR", "kROk", "FFFF", "YYYY", "ROFR", "kROk"],
+            ["kRFFFFRk", "ROFYYFOR", "OFYWWYFO", "OFYWWYFO", "ROFYYFOR", "OFYWWYFO", "ROFYYFOR", "kROFFORk", "FFFFFFFF", "YYYYYYYY", "kROFFORk", "ROFYYFOR"],
+            (
+                ["F..WW..F", "Y......Y", "........", "........", "........", "........", "........", "........", "........", "Y.WWWW.Y", "F......F", "Y.F..F.Y"],
+                None, None,
+                ["Y..FF..Y", ".F.WW.F.", "Y..YY..Y", "F..FF..F", ".Y.WW.Y.", "F..YY..F", "Y..FF..Y", "F..WW..F", "Y..YY..Y", ".F.FF.F.", "Y..WW..Y", "F..YY..F"],
+            ),
+        ),
+        arm_rows=["ROOR", "OFFO", "FYYF", "YWWY", "FYYF", "OFFO", "ROOR", "OFFO", "FYYF", "YWWY", "FYYF", "kRRk"],
+        arm_top=ht_pal["Y"], arm_bot=ht_pal["R"],
+        leg_rows=["kRRk", "ROOR", "OFFO", "FYYF", "YWWY", "FYYF", "OFFO", "ROOR", "OFFO", "FYYF", "YWWY", "kRRk"],
+        leg_top=ht_pal["O"], leg_bot=ht_pal["R"],
+        leggings_rows=["kRRk", "ROOR", "OFFO", "FYYF", "FYYF", "OFFO", "ROOR", "kRRk", "....", "....", "....", "...."],
+        leggings_torso_front=["........"] * 7 + ["kROFFORk", "FFFFFFFF", "YYYYYYYY", "kROFFORk", "ROFYYFOR"],
+        leggings_torso_side=["...."] * 7 + ["kROk", "FFFF", "YYYY", "ROFR", "kROk"],
+        leggings_torso_back=["........"] * 7 + ["kROFFORk", "FFFFFFFF", "YYYYYYYY", "kROFFORk", "ROFYYFOR"],
+        arm_overlay=["Y..Y", "F..F", "....", "....", "Y..Y", "....", "F..F", "....", "Y..Y", "W..W", "....", "...."],
+        leg_overlay=["....", "F..F", "....", "Y..Y", "....", "....", "F..F", "....", "Y..Y", "W..W", "....", "...."],
+    )
+
+    # ── INVISIBLE WOMAN: Sleek blue & white Fantastic Four suit with light cyan psionic trim ──
+    iw_pal = {
+        "k": (18, 28, 48, 255),      # dark navy emblem outline
+        "b": (16, 62, 146, 255),     # deep F4 blue
+        "B": (34, 114, 224, 255),    # vibrant cobalt blue
+        "L": (84, 162, 246, 255),    # sleek sky blue highlight
+        "W": (244, 248, 255, 255),   # crisp white collar / belt / '4'
+        "C": (106, 234, 255, 255),   # light cyan psionic trim
+        "c": (196, 248, 255, 255),   # bright psionic shimmer
+        "H": (236, 206, 116, 255),   # subtle blonde hair trim
+    }
+    _save_hero_suit(
+        "invisible_woman", iw_pal,
+        head_spec=(
+            ["........"] * 8,
+            (0, 0, 0, 0),
+            ["........", "........", "........", "........", "........", "........", "........", "........"],
+            ["........"] * 8,
+            ["........"] * 8,
+            ["........"] * 8,
+            (
+                ["HHHHHHHH", "H..CC..H", "........", "........", "........", "........", "........", "........"],
+                ["cCCCCCCc", "H......H", "........", "........", "........", "........", "........", "........"],
+                ["cCCCCCCc", "HHHHHHHH", "........", "........", "........", "........", "........", "........"],
+                ["cCCCCCCc", "HHHHHHHH", "........", "........", "........", "........", "........", "........"],
+                ["cCCCCCCc", "HHHHHHHH", "HH....HH", "........", "........", "........", "........", "........"],
+            ),
+        ),
+        torso_spec=(
+            iw_pal["W"], iw_pal["b"],
+            ["cWWCCWWc", "BLkWkWLB", "BLkWkWLB", "BLkkkkLB", "BLWWkWLB", "BLWWkWLB", "BLWWWWLB", "bCCLLCCb", "CCCCCCCC", "WWWWWWWW", "bBBBBBBb", "cBLBBLBc"],
+            ["cWWc", "BLLB", "BBBB", "BBBB", "BBBB", "BBBB", "BBBB", "bCCb", "CCCC", "WWWW", "BBBB", "cBBc"],
+            ["cWWc", "BLLB", "BBBB", "BBBB", "BBBB", "BBBB", "BBBB", "bCCb", "CCCC", "WWWW", "BBBB", "cBBc"],
+            ["cWWCCWWc", "bBLLLLBb", "BLBBBBLB", "BBBBBBBB", "cBLBBLBc", "BBBBBBBB", "bBBBBBBb", "bCCLLCCb", "CCCCCCCC", "WWWWWWWW", "bBBBBBBb", "cBLBBLBc"],
+            (
+                ["C..WW..C", ".cWWWWc.", "........", "........", "........", "........", "........", "C......C", "cCCCCCCc", "........", "........", "........"],
+                None, None,
+                ["C..cc..C", "........", "........", "........", "........", "........", "........", "........", "cCCCCCCc", "........", "........", "........"],
+            ),
+        ),
+        arm_rows=["BLLB", "BBBB", "bCCb", "BBBB", "BLLB", "BBBB", "CCCC", "WWWW", "BBBB", "BLLB", "CCCC", "cBBc"],
+        arm_top=iw_pal["C"], arm_bot=iw_pal["b"],
+        leg_rows=["bBBb", "BBBB", "BLLB", "BBBB", "bCCb", "BBBB", "CCCC", "WWWW", "BBBB", "BLLB", "CCCC", "cBBc"],
+        leg_top=iw_pal["B"], leg_bot=iw_pal["b"],
+        leggings_rows=["bBBb", "BBBB", "BLLB", "BBBB", "bCCb", "BBBB", "bBBb", "cCCc", "....", "....", "....", "...."],
+        leggings_torso_front=["........"] * 7 + ["bCCLLCCb", "CCCCCCCC", "WWWWWWWW", "bBBBBBBb", "cBLBBLBc"],
+        leggings_torso_side=["...."] * 7 + ["bCCb", "CCCC", "WWWW", "BBBB", "cBBc"],
+        leggings_torso_back=["........"] * 7 + ["bCCLLCCb", "CCCCCCCC", "WWWWWWWW", "bBBBBBBb", "cBLBBLBc"],
+        arm_overlay=["cCCc", "....", "....", "....", "....", "....", "cCCc", "....", "....", "....", "cCCc", "...."],
+        leg_overlay=["....", "....", "....", "....", "cCCc", "....", "cCCc", "....", "....", "....", "cCCc", "...."],
+    )
+
+    # ── THE THING: Craggy orange rocky stone skin with blue Fantastic Four trunks & belt ──
+    th_pal = {
+        "k": (94, 42, 16, 255),      # deep terracotta crack / mortar
+        "D": (148, 72, 26, 255),     # dark craggy stone
+        "O": (204, 112, 38, 255),    # classic orange rock plate
+        "L": (236, 152, 62, 255),    # warm amber rock highlight
+        "S": (248, 186, 102, 255),   # sunlit stone edge
+        "b": (16, 56, 134, 255),     # deep blue trunks
+        "B": (28, 102, 212, 255),    # classic F4 blue trunks
+        "W": (242, 246, 252, 255),   # white belt stripe / buckle
+        "E": (132, 218, 255, 255),   # bright blue eyes
+    }
+    _save_hero_suit(
+        "the_thing", th_pal,
+        head_spec=(
+            ["kOOLkOOk", "OOLOOSLO", "OOkDkOOk", "LOOkkOOL", "kDLOOOLD", "OOLkDOOL", "kOOkOOLk", "DOOLkOOk"],
+            th_pal["k"],
+            ["kLSLLSLk", "kLLLLLLk", "DkEOOEDk", "OOLkOLOO", "kDDkODDk", "OOkOOLOk", "kDLOOLDk", "kOOkOOOk"],
+            ["kOOLkOOk", "OOLOOOLO", "kDkOOkDk", "OOLOOOLD", "kOOLkOOk", "DOOLOOkO", "kOOkDOOk", "kOOLkDDk"],
+            ["kOOkLOOk", "OLOOOLOO", "kDkOOkDk", "DLOOOLOO", "kOOkLOOk", "OkOOLOOD", "kOODkOOk", "kDDkLOOk"],
+            ["kOOLkOOk", "OOSLOOLO", "kDkOOLkD", "OOLkOOLO", "kDLOOOLD", "OOkOOLkO", "kOOLkOOk", "kDDkOODk"],
+            (
+                ["S.L..L.S", "........", "........", "........", "........", "........", "........", "........"],
+                ["LSSLkSSL", "........", "........", "........", "........", "........", "........", "........"],
+                None, None, None,
+            ),
+        ),
+        torso_spec=(
+            th_pal["O"], th_pal["b"],
+            ["kOOLkLOk", "OOSLkSLO", "kDDkOODk", "OOLOOLOO", "kOOkDOOk", "OLOOOOLO", "kDLOOLDk", "bWWWWWWb", "BBBBBBBB", "bBWWWWBb", "BBBBBBBB", "bBBBBBBb"],
+            ["kOOk", "OSLO", "kDDk", "OOLO", "kOOk", "OLOO", "kDOk", "bWWb", "BBBB", "bBBb", "BBBB", "bBBb"],
+            ["kOOk", "OLSO", "kDDk", "OLOO", "kOOk", "OOLO", "kODk", "bWWb", "BBBB", "bBBb", "BBBB", "bBBb"],
+            ["kOOLkLOk", "OSLOOSLO", "kDDkOODk", "OOLkOOLO", "kOOkDOOk", "LOOOLOOk", "kDLOOLDk", "bWWWWWWb", "BBBBBBBB", "bBBBBBBb", "BBBBBBBB", "bBBBBBBb"],
+            (
+                ["L..k..L.", "........", "........", "........", "........", "........", "........", "........", "........", "...WW...", "........", "........"],
+                None, None, None,
+            ),
+        ),
+        arm_rows=["kOSk", "OLLk", "kDDk", "OOLO", "kOOk", "LOOD", "kDDk", "OSLO", "kOOk", "LOOL", "kDDk", "kOOk"],
+        arm_top=th_pal["L"], arm_bot=th_pal["D"],
+        leg_rows=["bBBb", "BBBB", "bBBb", "kDDk", "OSLO", "kOOk", "LOOD", "kDDk", "OOLO", "kOOk", "LOOL", "kDDk"],
+        leg_top=th_pal["B"], leg_bot=th_pal["k"],
+        leggings_rows=["bBBb", "BBBB", "bBBb", "kDDk", "OSLO", "kOOk", "LOOD", "kDDk", "....", "....", "....", "...."],
+        leggings_torso_front=["........"] * 7 + ["bWWWWWWb", "BBBBBBBB", "bBWWWWBb", "BBBBBBBB", "bBBBBBBb"],
+        leggings_torso_side=["...."] * 7 + ["bWWb", "BBBB", "bBBb", "BBBB", "bBBb"],
+        leggings_torso_back=["........"] * 7 + ["bWWWWWWb", "BBBBBBBB", "bBBBBBBb", "BBBBBBBB", "bBBBBBBb"],
+        arm_overlay=["S..S", "....", "....", "....", "....", "....", "....", "L..L", "....", "....", "....", "...."],
+        leg_overlay=["....", "....", "....", "....", "S..S", "....", "....", "....", "....", "L..L", "....", "...."],
+    )
+
+
+def ensure_item_and_equipment_jsons():
+    """Write canonical 1.21.11 item definitions, item models, and equipment layer JSONs."""
+    import json
+
+    base = Path(__file__).resolve().parent.parent / "src/main/resources/assets/doomsdayheroes"
+    items_dir = base / "items"
+    models_dir = base / "models/item"
+    equip_dir = base / "equipment"
+    for d in (items_dir, models_dir, equip_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    all_items = [
+        "stormbreaker_shard", "latverian_mask", "elastic_serum", "solar_flare",
+        "psionic_core", "cosmic_stone", "nanotech_node", "super_soldier_serum",
+        "doom_chestplate", "doom_leggings", "doom_boots",
+    ]
+    handheld_items = {"stormbreaker_shard"}
+
+    for name in all_items:
+        item_def = {
+            "model": {
+                "type": "minecraft:model",
+                "model": f"doomsdayheroes:item/{name}",
+            }
+        }
+        (items_dir / f"{name}.json").write_text(json.dumps(item_def, indent=2) + "\n", encoding="utf-8")
+
+        model_def = {
+            "parent": "minecraft:item/handheld" if name in handheld_items else "minecraft:item/generated",
+            "textures": {
+                "layer0": f"doomsdayheroes:item/{name}",
+            }
+        }
+        (models_dir / f"{name}.json").write_text(json.dumps(model_def, indent=2) + "\n", encoding="utf-8")
+
+    heroes = ["doom", "thor", "mr_fantastic", "human_torch", "invisible_woman", "the_thing"]
+    for hero in heroes:
+        equip_def = {
+            "layers": {
+                "humanoid": [{"texture": f"doomsdayheroes:{hero}"}],
+                "humanoid_leggings": [{"texture": f"doomsdayheroes:{hero}"}],
+            }
+        }
+        (equip_dir / f"{hero}.json").write_text(json.dumps(equip_def, indent=2) + "\n", encoding="utf-8")
+
+    print(f"Verified/wrote {len(all_items)} item definitions, {len(all_items)} item models, and {len(heroes)} equipment JSONs")
 
 
 if __name__ == "__main__":
