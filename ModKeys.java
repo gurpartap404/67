@@ -1,0 +1,29 @@
+package com.example.doomsday.client;
+
+import com.example.doomsday.DoomsdayHeroes;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.KeyMapping;
+import org.lwjgl.glfw.GLFW;
+
+public final class ModKeys {
+    public static KeyMapping PRIMARY;
+    public static KeyMapping SECONDARY;
+    public static KeyMapping TERTIARY;
+    public static KeyMapping MENU;
+
+    public static void register() {
+        KeyMapping.Category category = KeyMapping.Category.register(DoomsdayHeroes.id("powers"));
+        PRIMARY = key("primary", GLFW.GLFW_KEY_R, category);
+        SECONDARY = key("secondary", GLFW.GLFW_KEY_G, category);
+        TERTIARY = key("tertiary", GLFW.GLFW_KEY_V, category);
+        MENU = key("menu", GLFW.GLFW_KEY_K, category);
+    }
+
+    private static KeyMapping key(String name, int code, KeyMapping.Category category) {
+        return KeyBindingHelper.registerKeyBinding(
+                new KeyMapping("key.doomsdayheroes." + name, InputConstants.Type.KEYSYM, code, category));
+    }
+
+    private ModKeys() {}
+}
