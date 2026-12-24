@@ -3,7 +3,13 @@
   "package": "com.example.doomsday.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "AbstractClientPlayerSkinMixin"
+    "AbstractClientPlayerSkinMixin",
+    "AvatarRendererFlightMixin",
+    "PlayerModelFlightMixin",
+    "ItemInHandRendererAnimMixin",
+    "CameraAccessor",
+    "LevelRendererVfxMixin",
+    "GameRendererShakeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

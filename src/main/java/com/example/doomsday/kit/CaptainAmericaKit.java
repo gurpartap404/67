@@ -1,6 +1,10 @@
 package com.example.doomsday.kit;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.entity.ThrownVibraniumShield;
+import com.example.doomsday.item.ModItems;
+import com.example.doomsday.network.SpawnVfxS2C;
+import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
 import com.example.doomsday.power.HeroKit;
@@ -18,18 +22,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -73,6 +71,20 @@ public class CaptainAmericaKit implements HeroKit {
         if (maxHp != null) {
             maxHp.addOrReplacePermanentModifier(new AttributeModifier(MAX_HP_ID, 10.0, AttributeModifier.Operation.ADD_VALUE));
         }
+        if (!hasVibraniumShield(player)) {
+            ItemStack shield = new ItemStack(ModItems.VIBRANIUM_SHIELD);
+            if (!player.getInventory().add(shield)) {
+                player.drop(shield, false);
+            }
+        }
+    }
+
+    private static boolean hasVibraniumShield(ServerPlayer player) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (inv.getItem(i).is(ModItems.VIBRANIUM_SHIELD)) return true;
+        }
+        return player.getOffhandItem().is(ModItems.VIBRANIUM_SHIELD);
     }
 
     @Override
@@ -143,9 +155,12 @@ public class CaptainAmericaKit implements HeroKit {
 
     private static void detonateSlam(ServerPlayer player, ServerLevel level, float power) {
         Vec3 center = player.position();
-        level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.3, center.z, 6, 2.2, 0.4, 2.2, 0.0);
-        level.sendParticles(ParticleTypes.CLOUD, center.x, center.y + 0.3, center.z, 30, 3.2, 0.4, 3.2, 0.12);
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y + 0.5, center.z, 35, 3.2, 0.6, 3.2, 0.22);
+        SpawnVfxS2C.broadcastPoint(level, VfxType.KINETIC_RING, center.add(0, 0.2, 0),
+                6.8F, 0xFF8CD8FF, 14, 0.42F);
+        SpawnVfxS2C.broadcastPoint(level, VfxType.KINETIC_RING, center.add(0, 0.5, 0),
+                4.5F, 0xFFFFFFFF, 10, 0.0F);
+        level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.3, center.z, 5, 2.0, 0.4, 2.0, 0.0);
+        level.sendParticles(ParticleTypes.CLOUD, center.x, center.y + 0.3, center.z, 18, 2.8, 0.4, 2.8, 0.10);
         level.playSound(null, center.x, center.y, center.z,
                 SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.0F, 0.78F);
         level.playSound(null, center.x, center.y, center.z,
@@ -156,16 +171,6 @@ public class CaptainAmericaKit implements HeroKit {
                 new AABB(center, center).inflate(6.5), e -> e != player && e.isAlive())) {
             hurtMagic(level, victim, player, damage);
             knockbackFrom(victim, center, 1.5, 1.05);
-        }
-    }
-
-    private static void spawnLine(ServerLevel level, Vec3 from, Vec3 to) {
-        Vec3 diff = to.subtract(from);
-        int steps = Math.max(6, (int) (diff.length() * 2.0));
-        for (int i = 0; i <= steps; i++) {
-            Vec3 p = from.add(diff.scale((double) i / steps));
-            level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0.0);
-            if (i % 2 == 0) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 1, 0.08, 0.08, 0.08, 0.04);
         }
     }
 
@@ -222,76 +227,27 @@ public class CaptainAmericaKit implements HeroKit {
             fallGraceTicks.put(player.getUUID(), 30);
             dashes.put(player.getUUID(), new BashState(forward, power));
 
+            Vec3 c = player.position().add(0, 1.0, 0);
+            SpawnVfxS2C.broadcast(player.level(), VfxType.KINETIC_RING, c, c.add(forward.scale(2.5)),
+                    2.4F, 0xFF7AD0FF, 11, 0.14F, -1);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F, 1.15F);
             return true;
         }
     }
 
-    /** G — Ricochet Throw: bounces between up to 4 enemies (30 damage each). */
+    /** G — Ricochet Throw: throws a physical Vibranium Shield that bounces off walls & up to 5 enemies and returns. */
     private static class RicochetThrow implements Ability {
-        private static final double INITIAL_RANGE = 24.0;
-        private static final double BOUNCE_RANGE = 11.0;
-
         public Identifier id() { return DoomsdayHeroes.id("cap_ricochet"); }
-        public int cooldownTicks() { return 70; }
-        public int energyCost() { return 24; }
-        public int instabilityGain() { return 14; }
+        public int cooldownTicks() { return 50; }
+        public int energyCost() { return 20; }
+        public int instabilityGain() { return 12; }
 
         public boolean activate(ServerPlayer player, float power) {
-            ServerLevel level = player.level();
-            Vec3 eye = player.getEyePosition();
-            Vec3 look = player.getLookAngle().normalize();
-            Vec3 maxEnd = eye.add(look.scale(INITIAL_RANGE));
-
-            BlockHitResult blockHit = level.clip(new ClipContext(
-                    eye, maxEnd, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
-            Vec3 traceEnd = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation() : maxEnd;
-
-            EntityHitResult hit = ProjectileUtil.getEntityHitResult(
-                    player, eye.add(look.scale(0.6)), traceEnd,
-                    new AABB(eye, traceEnd).inflate(1.5),
-                    e -> e != player && e instanceof LivingEntity && e.isAlive() && !e.isSpectator(),
-                    eye.distanceToSqr(traceEnd));
-
-            LivingEntity current = hit != null && hit.getEntity() instanceof LivingEntity le && le != player ? le : null;
-            if (current == null) {
-                List<LivingEntity> cone = level.getEntitiesOfClass(LivingEntity.class,
-                        new AABB(eye, traceEnd).inflate(3.5), e -> e != player && e.isAlive());
-                current = cone.stream()
-                        .min(Comparator.comparingDouble(e -> e.distanceToSqr(eye)))
-                        .orElse(null);
-            }
-
-            if (current == null) {
-                spawnLine(level, eye.add(look.scale(0.8)), traceEnd);
-                level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9F, 1.4F);
-                return true;
-            }
-
-            Set<UUID> visited = new HashSet<>();
-            Vec3 lastPos = eye.add(look.scale(0.7));
-            float damage = 30.0F * power;
-
-            for (int bounce = 0; bounce < 4 && current != null; bounce++) {
-                visited.add(current.getUUID());
-                Vec3 hitPos = current.position().add(0, current.getBbHeight() * 0.6, 0);
-                spawnLine(level, lastPos, hitPos);
-                hurtMagic(level, current, player, damage);
-                knockbackFrom(current, lastPos, 0.75, 0.3);
-                level.playSound(null, hitPos.x, hitPos.y, hitPos.z,
-                        SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 0.85F, 1.1F + bounce * 0.12F);
-                lastPos = hitPos;
-
-                Vec3 searchOrigin = hitPos;
-                current = level.getEntitiesOfClass(LivingEntity.class,
-                                new AABB(searchOrigin, searchOrigin).inflate(BOUNCE_RANGE),
-                                e -> e != player && e.isAlive() && !visited.contains(e.getUUID()))
-                        .stream()
-                        .min(Comparator.comparingDouble(e -> e.distanceToSqr(searchOrigin)))
-                        .orElse(null);
-            }
+            ItemStack shield = player.getMainHandItem().is(ModItems.VIBRANIUM_SHIELD)
+                    ? player.getMainHandItem()
+                    : new ItemStack(ModItems.VIBRANIUM_SHIELD);
+            ThrownVibraniumShield.launchFrom(player, shield);
             return true;
         }
     }

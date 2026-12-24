@@ -1,6 +1,8 @@
 package com.example.doomsday.kit;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.network.SpawnVfxS2C;
+import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
 import com.example.doomsday.power.HeroKit;
@@ -151,19 +153,14 @@ public class IronManKit implements HeroKit {
     }
 
     private static void spawnTrail(ServerLevel level, Vec3 from, Vec3 to, boolean missile) {
-        Vec3 diff = to.subtract(from);
-        double dist = diff.length();
-        int steps = Math.max(8, (int) (dist * (missile ? 1.5 : 2.0)));
-        for (int i = 0; i <= steps; i++) {
-            double t = (double) i / steps;
-            Vec3 p = from.add(diff.scale(t));
-            if (missile) {
-                level.sendParticles(ParticleTypes.FLAME, p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0.01);
-                if (i % 2 == 0) level.sendParticles(ParticleTypes.CLOUD, p.x, p.y, p.z, 1, 0.06, 0.06, 0.06, 0.0);
-            } else {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 1, 0.04, 0.04, 0.04, 0.01);
-                if (i % 2 == 0) level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0.0);
-            }
+        if (missile) {
+            SpawnVfxS2C.broadcast(level, VfxType.MISSILE_RIBBON, from, to,
+                    0.12F, 0xFFFF7A1E, 14, 0.16F, -1);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.SOLAR_BLAST, to,
+                    3.2F, 0xFFFF6A18, 12, 0.0F);
+        } else {
+            SpawnVfxS2C.broadcast(level, VfxType.PLASMA_BEAM, from, to,
+                    0.14F, 0xFF4CE8FF, 5, 0.04F, -1);
         }
     }
 
@@ -256,8 +253,12 @@ public class IronManKit implements HeroKit {
             player.resetFallDistance();
             fallGraceTicks.put(player.getUUID(), 60);
 
-            level.sendParticles(ParticleTypes.FLAME, origin.x, origin.y + 0.2, origin.z, 34, 0.7, 0.3, 0.7, 0.18);
-            level.sendParticles(ParticleTypes.CLOUD, origin.x, origin.y + 0.2, origin.z, 22, 0.8, 0.3, 0.8, 0.08);
+            SpawnVfxS2C.broadcast(level, VfxType.THRUSTER_FLARE, origin.add(0, 0.35, 0),
+                    origin.add(0, 0.35, 0).subtract(look.scale(2.8)), 2.2F, 0xFFFF8A20, 10, 0.20F, -1);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.KINETIC_RING, origin.add(0, 0.25, 0),
+                    4.2F, 0xFF9EE8FF, 10, 0.0F);
+            level.sendParticles(ParticleTypes.FLAME, origin.x, origin.y + 0.2, origin.z, 18, 0.6, 0.3, 0.6, 0.14);
+            level.sendParticles(ParticleTypes.CLOUD, origin.x, origin.y + 0.2, origin.z, 12, 0.7, 0.3, 0.7, 0.06);
             level.playSound(null, origin.x, origin.y, origin.z,
                     SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.0F, 0.85F);
 
@@ -299,15 +300,18 @@ public class IronManKit implements HeroKit {
             Vec3 look = player.getLookAngle().normalize();
             Vec3 end = chest.add(look.scale(RANGE));
 
+            SpawnVfxS2C.broadcast(level, VfxType.PLASMA_BEAM, chest.add(look.scale(0.8)), end,
+                    0.50F, 0xFF42E8FF, 16, 0.68F, -1);
+            SpawnVfxS2C.broadcast(level, VfxType.KINETIC_RING, chest.add(look.scale(1.6)), end,
+                    4.2F, 0xFFB8F6FF, 12, 0.0F, -1);
+
             int steps = (int) (RANGE * 2);
             Set<UUID> hit = new HashSet<>();
             float damage = 85.0F * power;
 
             for (int i = 1; i <= steps; i++) {
                 Vec3 pt = chest.add(look.scale(i * 0.5));
-                level.sendParticles(ParticleTypes.END_ROD, pt.x, pt.y, pt.z, 2, 0.25, 0.25, 0.25, 0.04);
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pt.x, pt.y, pt.z, 3, 0.35, 0.35, 0.35, 0.1);
-                if (i % 8 == 0) {
+                if (i % 10 == 0) {
                     level.sendParticles(ParticleTypes.EXPLOSION, pt.x, pt.y, pt.z, 1, 0.3, 0.3, 0.3, 0.0);
                 }
                 for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,

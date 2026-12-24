@@ -10,6 +10,7 @@ public final class ModNetworking {
         PayloadTypeRegistry.playC2S().register(SelectKitC2S.TYPE, SelectKitC2S.CODEC);
         PayloadTypeRegistry.playS2C().register(SyncPowerS2C.TYPE, SyncPowerS2C.CODEC);
         PayloadTypeRegistry.playS2C().register(SyncHeroSuitS2C.TYPE, SyncHeroSuitS2C.CODEC);
+        PayloadTypeRegistry.playS2C().register(SpawnVfxS2C.TYPE, SpawnVfxS2C.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(UseAbilityC2S.TYPE,
                 (payload, context) -> PowerManager.use(context.player(), payload.slot()));

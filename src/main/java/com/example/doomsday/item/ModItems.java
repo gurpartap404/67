@@ -61,6 +61,7 @@ public final class ModItems {
     // Phase 3 artifacts
     public static Item NANOTECH_NODE;
     public static Item SUPER_SOLDIER_SERUM;
+    public static Item VIBRANIUM_SHIELD;
 
     public static void register() {
         // 1.0 base player damage + 20.0 = 21.0 total base attack damage
@@ -103,6 +104,23 @@ public final class ModItems {
         NANOTECH_NODE = registerArtifact("nanotech_node", IronManKit.ID);
         SUPER_SOLDIER_SERUM = registerArtifact("super_soldier_serum", CaptainAmericaKit.ID);
 
+        ItemAttributeModifiers shieldAttrs = ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE,
+                        new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 8.0, AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED,
+                        new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, -1.8, AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND)
+                .build();
+
+        ResourceKey<Item> shieldKey = ResourceKey.create(Registries.ITEM, DoomsdayHeroes.id("vibranium_shield"));
+        VIBRANIUM_SHIELD = Registry.register(BuiltInRegistries.ITEM, shieldKey,
+                new VibraniumShieldItem(new Item.Properties()
+                        .setId(shieldKey)
+                        .stacksTo(1)
+                        .component(KIT, CaptainAmericaKit.ID)
+                        .component(DataComponents.ATTRIBUTE_MODIFIERS, shieldAttrs)));
+
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(entries -> {
             entries.accept(STORMBREAKER_SHARD);
             entries.accept(LATVERIAN_MASK);
@@ -112,6 +130,7 @@ public final class ModItems {
             entries.accept(COSMIC_STONE);
             entries.accept(NANOTECH_NODE);
             entries.accept(SUPER_SOLDIER_SERUM);
+            entries.accept(VIBRANIUM_SHIELD);
         });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> {
             entries.accept(STORMBREAKER_SHARD);
@@ -125,6 +144,7 @@ public final class ModItems {
             entries.accept(COSMIC_STONE);
             entries.accept(NANOTECH_NODE);
             entries.accept(SUPER_SOLDIER_SERUM);
+            entries.accept(VIBRANIUM_SHIELD);
         });
     }
 

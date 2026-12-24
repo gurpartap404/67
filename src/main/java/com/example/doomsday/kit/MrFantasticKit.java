@@ -1,6 +1,8 @@
 package com.example.doomsday.kit;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.network.SpawnVfxS2C;
+import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
 import com.example.doomsday.power.HeroKit;
@@ -109,15 +111,9 @@ public class MrFantasticKit implements HeroKit {
         }
     }
 
-    private static void spawnElasticLine(ServerLevel level, Vec3 from, Vec3 to) {
-        Vec3 diff = to.subtract(from);
-        int steps = Math.max(8, (int) (diff.length() * 2.0));
-        for (int i = 0; i <= steps; i++) {
-            double t = (double) i / steps;
-            level.sendParticles(ParticleTypes.END_ROD,
-                    from.x + diff.x * t, from.y + diff.y * t, from.z + diff.z * t,
-                    1, 0.02, 0.02, 0.02, 0.0);
-        }
+    private static void spawnElasticLine(ServerLevel level, Vec3 from, Vec3 to, int entityId) {
+        SpawnVfxS2C.broadcast(level, VfxType.ELASTIC_TETHER, from, to,
+                0.20F, 0xFF3E78D8, 12, 0.0F, entityId);
     }
 
     private static void hurtMagicIgnoreInvuln(ServerLevel level, LivingEntity victim, ServerPlayer caster, float damage) {
@@ -174,7 +170,7 @@ public class MrFantasticKit implements HeroKit {
 
             if (entityHit != null && entityHit.getEntity() instanceof LivingEntity victim && victim != player) {
                 Vec3 targetPos = victim.getBoundingBox().getCenter();
-                spawnElasticLine(level, eye.add(look.scale(0.6)), targetPos);
+                spawnElasticLine(level, eye.add(look.scale(0.6)), targetPos, player.getId());
                 Vec3 yank = eye.subtract(targetPos);
                 double dist = yank.length();
                 if (dist > 1.0) {
@@ -188,7 +184,7 @@ public class MrFantasticKit implements HeroKit {
 
             if (blockHit.getType() != HitResult.Type.MISS) {
                 Vec3 anchor = blockHit.getLocation();
-                spawnElasticLine(level, eye.add(look.scale(0.6)), anchor);
+                spawnElasticLine(level, eye.add(look.scale(0.6)), anchor, player.getId());
                 Vec3 pull = anchor.subtract(player.position());
                 double dist = pull.length();
                 if (dist > 0.5) {
@@ -218,16 +214,8 @@ public class MrFantasticKit implements HeroKit {
             Vec3 flatLook = new Vec3(player.getLookAngle().x, 0, player.getLookAngle().z);
             Vec3 forward = flatLook.lengthSqr() > 1.0E-4 ? flatLook.normalize() : new Vec3(0, 0, 1);
 
-            for (int deg = -60; deg <= 60; deg += 10) {
-                double rad = Math.toRadians(deg);
-                double cos = Math.cos(rad), sin = Math.sin(rad);
-                Vec3 dir = new Vec3(forward.x * cos - forward.z * sin, 0, forward.x * sin + forward.z * cos);
-                for (double r = 2.0; r <= RANGE; r += 2.0) {
-                    Vec3 p = origin.add(dir.scale(r));
-                    level.sendParticles(ParticleTypes.SWEEP_ATTACK, p.x, p.y, p.z, 1, 0.1, 0.1, 0.1, 0.0);
-                    level.sendParticles(ParticleTypes.CLOUD, p.x, p.y, p.z, 1, 0.15, 0.1, 0.15, 0.02);
-                }
-            }
+            SpawnVfxS2C.broadcast(level, VfxType.SWEEP_ARC, origin, origin.add(forward.scale(RANGE)),
+                    8.5F, 0xFF72C6FF, 12, 0.18F, -1);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F, 0.75F);
 
@@ -267,6 +255,8 @@ public class MrFantasticKit implements HeroKit {
                 level.sendParticles(ParticleTypes.END_ROD,
                         victim.getX(), victim.getY() + 1.0, victim.getZ(), 12, 0.4, 0.5, 0.4, 0.06);
             }
+            SpawnVfxS2C.broadcastPoint(level, VfxType.KINETIC_RING, center.add(0, 0.3, 0),
+                    8.5F, 0xFF4B9EFF, 16, 0.22F);
             level.playSound(null, center.x, center.y, center.z,
                     SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.85F, 1.35F);
             player.displayClientMessage(Component.translatable("message.doomsdayheroes.tangle_active"), true);
@@ -285,11 +275,13 @@ public class MrFantasticKit implements HeroKit {
             ServerLevel level = player.level();
             Vec3 look = player.getLookAngle().normalize();
             Vec3 center = player.getEyePosition().add(look.scale(7.5));
-            spawnElasticLine(level, player.getEyePosition().add(look.scale(1.0)), center);
+            spawnElasticLine(level, player.getEyePosition().add(look.scale(1.0)), center, player.getId());
+            SpawnVfxS2C.broadcast(level, VfxType.SWEEP_ARC, center, center.add(look.scale(4.0)),
+                    6.5F, 0xFF7AD2FF, 14, 0.48F, -1);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.KINETIC_RING, center,
+                    5.8F, 0xFFFFFFFF, 14, 0.0F);
 
-            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 8, 2.2, 1.2, 2.2, 0.0);
-            level.sendParticles(ParticleTypes.CLOUD, center.x, center.y, center.z, 34, 2.8, 1.0, 2.8, 0.14);
-            level.sendParticles(ParticleTypes.END_ROD, center.x, center.y, center.z, 26, 2.5, 1.2, 2.5, 0.2);
+            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 6, 2.0, 1.0, 2.0, 0.0);
             level.playSound(null, center.x, center.y, center.z,
                     SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.75F);
 

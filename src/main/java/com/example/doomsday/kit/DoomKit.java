@@ -2,6 +2,8 @@ package com.example.doomsday.kit;
 
 import com.example.doomsday.DoomsdayHeroes;
 import com.example.doomsday.item.ModItems;
+import com.example.doomsday.network.SpawnVfxS2C;
+import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
 import com.example.doomsday.power.HeroKit;
@@ -247,41 +249,21 @@ public class DoomKit implements HeroKit {
     }
 
     private static void spawnBeam(ServerLevel level, Vec3 from, Vec3 to, boolean barrage) {
-        Vec3 diff = to.subtract(from);
-        double dist = Math.min(diff.length(), 60.0);
-        int steps = Math.max(8, (int) (dist * 2.0));
-        for (int i = 0; i <= steps; i++) {
-            double t = (double) i / steps;
-            double x = from.x + diff.x * t;
-            double y = from.y + diff.y * t;
-            double z = from.z + diff.z * t;
-            if (barrage) {
-                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 1, 0.05, 0.05, 0.05, 0.0);
-                if (i % 2 == 0) {
-                    level.sendParticles(ParticleTypes.FLAME, x, y, z, 1, 0.04, 0.04, 0.04, 0.0);
-                }
-            } else {
-                // Thick continuous green eldritch-tech beam
-                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 2, 0.08, 0.08, 0.08, 0.02);
-                if (i % 2 == 0) {
-                    level.sendParticles(ParticleTypes.WITCH, x, y, z, 1, 0.06, 0.06, 0.06, 0.01);
-                }
-                if (i % 5 == 0) {
-                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 1, 0.05, 0.05, 0.05, 0.04);
-                }
-            }
+        if (barrage) {
+            SpawnVfxS2C.broadcast(level, VfxType.GREEN_LASER_BEAM, from, to,
+                    0.18F, 0xFF3BFF6E, 10, 0.14F, -1);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.GREEN_SHOCKWAVE, to,
+                    3.8F, 0xFF3CFF74, 12, 0.0F);
+        } else {
+            // Continuous thick emerald-green laser beam with spinning double-helix outer strand
+            SpawnVfxS2C.broadcast(level, VfxType.GREEN_LASER_BEAM, from, to,
+                    0.22F, 0xFF28FF65, 5, 0.04F, -1);
         }
     }
 
     private static void spawnGreenRing(ServerLevel level, Vec3 center, double radius, int points) {
-        for (int i = 0; i < points; i++) {
-            double angle = (Math.PI * 2.0 * i) / points;
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER,
-                    center.x + Math.cos(angle) * radius,
-                    center.y,
-                    center.z + Math.sin(angle) * radius,
-                    1, 0.04, 0.08, 0.04, 0.0);
-        }
+        SpawnVfxS2C.broadcastPoint(level, VfxType.GREEN_SHOCKWAVE, center,
+                (float) radius, 0xFF38FF72, 14, 0.0F);
     }
 
     private static void hurtMagicIgnoreInvuln(ServerLevel level, LivingEntity victim, ServerPlayer caster, float damage) {
@@ -385,8 +367,10 @@ public class DoomKit implements HeroKit {
             player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 240, 3)); // Resistance IV
 
             Vec3 center = player.position();
+            SpawnVfxS2C.broadcastEntity(level, VfxType.HEX_DOME, player,
+                    2.15F, 0xFF3BFF78, 240, 0.18F);
             spawnGreenRing(level, center.add(0, 0.8, 0), 4.2, 30);
-            level.sendParticles(ParticleTypes.WITCH, center.x, center.y + 1.0, center.z, 28, 1.4, 0.9, 1.4, 0.16);
+            level.sendParticles(ParticleTypes.WITCH, center.x, center.y + 1.0, center.z, 18, 1.2, 0.8, 1.2, 0.14);
             level.playSound(null, center.x, center.y, center.z,
                     SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.95F, 1.05F);
 
@@ -428,13 +412,21 @@ public class DoomKit implements HeroKit {
             ServerLevel level = player.level();
             Vec3 center = player.position();
 
-            for (double r = 3.0; r <= RADIUS; r += 3.0) {
-                spawnGreenRing(level, center.add(0, 0.6, 0), r, (int) (r * 4.0));
+            // Expanding green arcane shockwave rings + jagged green eldritch bolts + heavy shake
+            SpawnVfxS2C.broadcastPoint(level, VfxType.GREEN_SHOCKWAVE, center.add(0, 0.25, 0),
+                    (float) RADIUS, 0xFF33FF6A, 22, 0.85F);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.GREEN_SHOCKWAVE, center.add(0, 0.9, 0),
+                    (float) (RADIUS * 0.72), 0xFF9BFFB4, 16, 0.0F);
+            for (int i = 0; i < 6; i++) {
+                double ang = (Math.PI * 2.0 * i) / 6.0;
+                Vec3 bp = center.add(Math.cos(ang) * 6.5, 0.0, Math.sin(ang) * 6.5);
+                SpawnVfxS2C.broadcast(level, VfxType.LIGHTNING_BOLT, bp.add(0, 24, 0), bp,
+                        0.32F, 0xFF3BFF6E, 14, 0.0F, -1);
             }
-            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 1.0, center.z, 12, 4.5, 1.5, 4.5, 0.0);
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.x, center.y + 1.2, center.z, 80, 5.5, 2.0, 5.5, 0.25);
-            level.sendParticles(ParticleTypes.FLAME, center.x, center.y + 0.8, center.z, 60, 5.0, 1.2, 5.0, 0.16);
-            level.sendParticles(ParticleTypes.WITCH, center.x, center.y + 1.2, center.z, 60, 5.0, 1.8, 5.0, 0.22);
+            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 1.0, center.z, 8, 4.0, 1.2, 4.0, 0.0);
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.x, center.y + 1.2, center.z, 40, 4.5, 1.8, 4.5, 0.22);
+            level.sendParticles(ParticleTypes.FLAME, center.x, center.y + 0.8, center.z, 32, 4.2, 1.2, 4.2, 0.14);
+            level.sendParticles(ParticleTypes.WITCH, center.x, center.y + 1.2, center.z, 32, 4.2, 1.5, 4.2, 0.18);
 
             level.playSound(null, center.x, center.y, center.z,
                     SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.65F);

@@ -1,6 +1,8 @@
 package com.example.doomsday.entity;
 
 import com.example.doomsday.item.ModItems;
+import com.example.doomsday.network.SpawnVfxS2C;
+import com.example.doomsday.network.VfxType;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -8,9 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
@@ -149,15 +149,17 @@ public class ThrownStormbreaker extends ThrowableItemProjectile {
     }
 
     private void summonImpactLightning(ServerLevel level, Vec3 pos, Entity owner, Entity directHit) {
-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
-        if (bolt != null) {
-            bolt.snapTo(pos);
-            bolt.setVisualOnly(true);
-            level.addFreshEntity(bolt);
-        }
+        Vec3 skyTop = pos.add(
+                (level.random.nextDouble() - 0.5) * 4.0,
+                26.0 + level.random.nextDouble() * 6.0,
+                (level.random.nextDouble() - 0.5) * 4.0);
+        SpawnVfxS2C.broadcast(level, VfxType.LIGHTNING_BOLT, skyTop, pos,
+                0.34F, 0xFF55C8FF, 11, 0.30F, -1);
+        SpawnVfxS2C.broadcastPoint(level, VfxType.LIGHTNING_RING, pos.add(0, 0.14, 0),
+                (float) SPLASH_RADIUS, 0xFF5CCEFF, 12, 0.0F);
 
         level.sendParticles(ParticleTypes.EXPLOSION, pos.x, pos.y + 0.5, pos.z, 3, 0.6, 0.3, 0.6, 0.0);
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.x, pos.y + 0.7, pos.z, 34, 1.4, 1.0, 1.4, 0.26);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.x, pos.y + 0.7, pos.z, 22, 1.3, 0.9, 1.3, 0.24);
         level.playSound(null, pos.x, pos.y, pos.z,
                 SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 1.0F);
         level.playSound(null, pos.x, pos.y, pos.z,
@@ -167,7 +169,7 @@ public class ThrownStormbreaker extends ThrowableItemProjectile {
                 new AABB(pos, pos).inflate(SPLASH_RADIUS), e -> e != owner && e != directHit && e.isAlive())) {
             int saved = victim.invulnerableTime;
             victim.invulnerableTime = 0;
-            victim.hurtServer(level, level.damageSources().indirectMagic(bolt != null ? bolt : this, owner), SPLASH_DAMAGE);
+            victim.hurtServer(level, level.damageSources().indirectMagic(this, owner), SPLASH_DAMAGE);
             victim.invulnerableTime = Math.max(saved, victim.invulnerableTime);
 
             Vec3 diff = victim.position().subtract(pos);

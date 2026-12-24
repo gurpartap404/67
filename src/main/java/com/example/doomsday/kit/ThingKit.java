@@ -1,6 +1,8 @@
 package com.example.doomsday.kit;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.network.SpawnVfxS2C;
+import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
 import com.example.doomsday.power.HeroKit;
@@ -109,12 +111,8 @@ public class ThingKit implements HeroKit {
     }
 
     private static void spawnDustRing(ServerLevel level, Vec3 center, double radius, int points) {
-        for (int i = 0; i < points; i++) {
-            double angle = (Math.PI * 2.0 * i) / points;
-            level.sendParticles(ParticleTypes.CLOUD,
-                    center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius,
-                    2, 0.2, 0.15, 0.2, 0.05);
-        }
+        SpawnVfxS2C.broadcastPoint(level, VfxType.SEISMIC_CRACK_RING, center,
+                (float) radius, 0xFFFF962B, 16, 0.0F);
     }
 
     private static void hurtMagicIgnoreInvuln(ServerLevel level, LivingEntity victim, ServerPlayer caster, float damage) {
@@ -159,9 +157,9 @@ public class ThingKit implements HeroKit {
         public boolean activate(ServerPlayer player, float power) {
             ServerLevel level = player.level();
             Vec3 center = player.position();
-            spawnDustRing(level, center.add(0, 0.3, 0), RADIUS * 0.6, 20);
-            spawnDustRing(level, center.add(0, 0.4, 0), RADIUS, 28);
-            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.5, center.z, 6, 1.8, 0.4, 1.8, 0.0);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.SEISMIC_CRACK_RING, center.add(0, 0.12, 0),
+                    (float) RADIUS, 0xFFFF8C20, 18, 0.45F);
+            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.5, center.z, 5, 1.8, 0.4, 1.8, 0.0);
             level.playSound(null, center.x, center.y, center.z,
                     SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.9F, 0.65F);
             level.playSound(null, center.x, center.y, center.z,
@@ -188,6 +186,8 @@ public class ThingKit implements HeroKit {
             Vec3 flatLook = new Vec3(player.getLookAngle().x, 0, player.getLookAngle().z);
             Vec3 dir = flatLook.lengthSqr() > 1.0E-4 ? flatLook.normalize() : new Vec3(0, 0, 1);
             charges.put(player.getUUID(), new ChargeState(16, dir, power));
+            SpawnVfxS2C.broadcastPoint(player.level(), VfxType.SEISMIC_CRACK_RING,
+                    player.position().add(0, 0.12, 0), 3.6F, 0xFFFF9A2E, 14, 0.25F);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.8F, 0.85F);
             return true;
@@ -205,7 +205,7 @@ public class ThingKit implements HeroKit {
             player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 3));   // Resistance IV
             player.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 200, 2));     // Strength III
             player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 2)); // Regeneration III burst
-            spawnDustRing(player.level(), player.position().add(0, 0.8, 0), 3.0, 20);
+            spawnDustRing(player.level(), player.position().add(0, 0.2, 0), 3.2, 20);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.9F, 1.15F);
             player.displayClientMessage(Component.translatable("message.doomsdayheroes.unbreakable_active"), true);
@@ -225,10 +225,11 @@ public class ThingKit implements HeroKit {
         public boolean activate(ServerPlayer player, float power) {
             ServerLevel level = player.level();
             Vec3 center = player.position();
-            for (double r = 3.0; r <= RADIUS; r += 3.0) {
-                spawnDustRing(level, center.add(0, 0.4, 0), r, (int) (r * 4.0));
-            }
-            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.5, center.z, 14, 5.0, 0.8, 5.0, 0.0);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.SEISMIC_CRACK_RING, center.add(0, 0.14, 0),
+                    (float) RADIUS, 0xFFFF8618, 24, 0.95F);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.SEISMIC_CRACK_RING, center.add(0, 0.24, 0),
+                    (float) (RADIUS * 0.62), 0xFFFFCC4D, 18, 0.0F);
+            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.5, center.z, 10, 4.5, 0.8, 4.5, 0.0);
             level.playSound(null, center.x, center.y, center.z,
                     SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.0F, 0.5F);
             level.playSound(null, center.x, center.y, center.z,

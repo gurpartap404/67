@@ -10,16 +10,26 @@ import net.minecraft.world.entity.MobCategory;
 
 public final class ModEntities {
     public static EntityType<ThrownStormbreaker> THROWN_STORMBREAKER;
+    public static EntityType<ThrownVibraniumShield> THROWN_VIBRANIUM_SHIELD;
 
     public static void register() {
-        ResourceKey<EntityType<?>> key = ResourceKey.create(
+        ResourceKey<EntityType<?>> stormKey = ResourceKey.create(
                 Registries.ENTITY_TYPE, DoomsdayHeroes.id("thrown_stormbreaker"));
-        THROWN_STORMBREAKER = Registry.register(BuiltInRegistries.ENTITY_TYPE, key,
+        THROWN_STORMBREAKER = Registry.register(BuiltInRegistries.ENTITY_TYPE, stormKey,
                 EntityType.Builder.<ThrownStormbreaker>of(ThrownStormbreaker::new, MobCategory.MISC)
                         .sized(0.6F, 0.6F)
                         .clientTrackingRange(6)
                         .updateInterval(2)
-                        .build(key));
+                        .build(stormKey));
+
+        ResourceKey<EntityType<?>> shieldKey = ResourceKey.create(
+                Registries.ENTITY_TYPE, DoomsdayHeroes.id("thrown_vibranium_shield"));
+        THROWN_VIBRANIUM_SHIELD = Registry.register(BuiltInRegistries.ENTITY_TYPE, shieldKey,
+                EntityType.Builder.<ThrownVibraniumShield>of(ThrownVibraniumShield::new, MobCategory.MISC)
+                        .sized(0.7F, 0.35F)
+                        .clientTrackingRange(6)
+                        .updateInterval(1)
+                        .build(shieldKey));
     }
 
     private ModEntities() {}

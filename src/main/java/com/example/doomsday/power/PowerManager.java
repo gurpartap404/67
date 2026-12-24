@@ -6,8 +6,10 @@ import com.example.doomsday.kit.DoomKit;
 import com.example.doomsday.kit.HumanTorchKit;
 import com.example.doomsday.kit.IronManKit;
 import com.example.doomsday.kit.ThorKit;
+import com.example.doomsday.network.SpawnVfxS2C;
 import com.example.doomsday.network.SyncHeroSuitS2C;
 import com.example.doomsday.network.SyncPowerS2C;
+import com.example.doomsday.network.VfxType;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -22,12 +24,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -249,12 +249,11 @@ public final class PowerManager {
 
     private static void backlash(ServerPlayer player, PowerData d) {
         ServerLevel level = player.level();
-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
-        if (bolt != null) {
-            bolt.snapTo(player.position());
-            bolt.setVisualOnly(true);
-            level.addFreshEntity(bolt);
-        }
+        Vec3 pos = player.position();
+        SpawnVfxS2C.broadcast(level, VfxType.LIGHTNING_BOLT, pos.add(0, 26, 0), pos,
+                0.38F, 0xFFAA55FF, 12, 0.45F, -1);
+        SpawnVfxS2C.broadcastPoint(level, VfxType.LIGHTNING_RING, pos.add(0, 0.15, 0),
+                4.2F, 0xFFAA55FF, 12, 0.0F);
         player.hurtServer(level, level.damageSources().magic(), 8.0F);
         player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 1));
         player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0));
@@ -301,21 +300,38 @@ public final class PowerManager {
         double x = player.getX();
         double y = player.getY() + 0.1;
         double z = player.getZ();
+        double yawRad = Math.toRadians(player.getYRot());
+        double rightX = -Math.cos(yawRad) * 0.42;
+        double rightZ = -Math.sin(yawRad) * 0.42;
+        double horizSpeed = Math.hypot(player.getX() - player.xo, player.getZ() - player.zo);
+        boolean fast = horizSpeed > 0.22;
+
         if (ironVisual) {
-            level.sendParticles(ParticleTypes.FLAME, x, y, z, 3, 0.22, 0.08, 0.22, 0.03);
-            level.sendParticles(ParticleTypes.CLOUD, x, y - 0.1, z, 2, 0.2, 0.06, 0.2, 0.01);
+            // Boot thrusters
+            level.sendParticles(ParticleTypes.FLAME, x + rightX * 0.45, y, z + rightZ * 0.45, fast ? 3 : 2, 0.08, 0.06, 0.08, 0.02);
+            level.sendParticles(ParticleTypes.FLAME, x - rightX * 0.45, y, z - rightZ * 0.45, fast ? 3 : 2, 0.08, 0.06, 0.08, 0.02);
+            // Hand repulsor stabilizers
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x + rightX, y + 0.85, z + rightZ, fast ? 2 : 1, 0.05, 0.05, 0.05, 0.01);
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x - rightX, y + 0.85, z - rightZ, fast ? 2 : 1, 0.05, 0.05, 0.05, 0.01);
+            level.sendParticles(ParticleTypes.CLOUD, x, y - 0.1, z, fast ? 3 : 2, 0.22, 0.06, 0.22, 0.01);
         } else if (torchVisual) {
-            level.sendParticles(ParticleTypes.FLAME, x, y, z, 4, 0.28, 0.1, 0.28, 0.04);
+            level.sendParticles(ParticleTypes.FLAME, x, y, z, fast ? 6 : 4, 0.28, 0.12, 0.28, 0.04);
+            level.sendParticles(ParticleTypes.FLAME, x + rightX, y + 0.9, z + rightZ, fast ? 3 : 1, 0.1, 0.08, 0.1, 0.02);
+            level.sendParticles(ParticleTypes.FLAME, x - rightX, y + 0.9, z - rightZ, fast ? 3 : 1, 0.1, 0.08, 0.1, 0.02);
             if (player.tickCount % 4 == 0) {
-                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 2, 0.2, 0.08, 0.2, 0.03);
+                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y + 0.15, z, 2, 0.22, 0.1, 0.22, 0.03);
             }
         } else if (doomVisual) {
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 2, 0.25, 0.08, 0.25, 0.02);
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y - 0.05, z, fast ? 3 : 2, 0.28, 0.08, 0.28, 0.02);
             if (player.tickCount % 4 == 0) {
-                level.sendParticles(ParticleTypes.WITCH, x, y, z, 1, 0.18, 0.08, 0.18, 0.02);
+                level.sendParticles(ParticleTypes.WITCH, x, y + 0.05, z, 2, 0.22, 0.1, 0.22, 0.02);
             }
         } else {
-            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 3, 0.28, 0.1, 0.28, 0.06);
+            // Thor electric sparks arcing around body while flying
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y + 0.5, z, fast ? 6 : 3, 0.36, 0.42, 0.36, 0.09);
+            if (fast && player.tickCount % 4 == 0) {
+                level.sendParticles(ParticleTypes.END_ROD, x, y + 0.2, z, 1, 0.25, 0.12, 0.25, 0.01);
+            }
         }
     }
 

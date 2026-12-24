@@ -1,6 +1,8 @@
 package com.example.doomsday.item;
 
 import com.example.doomsday.entity.ThrownStormbreaker;
+import com.example.doomsday.network.SpawnVfxS2C;
+import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.HeroKit;
 import com.example.doomsday.power.KitRegistry;
 import com.example.doomsday.power.PowerData;
@@ -13,9 +15,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -116,15 +115,17 @@ public class StormbreakerItem extends ArtifactItem {
             target = groundHit.getType() != HitResult.Type.MISS ? groundHit.getLocation() : airPoint;
         }
 
-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
-        if (bolt != null) {
-            bolt.snapTo(target);
-            bolt.setVisualOnly(true);
-            level.addFreshEntity(bolt);
-        }
+        Vec3 skyTop = target.add(
+                (level.random.nextDouble() - 0.5) * 4.0,
+                28.0 + level.random.nextDouble() * 6.0,
+                (level.random.nextDouble() - 0.5) * 4.0);
+        SpawnVfxS2C.broadcast(level, VfxType.LIGHTNING_BOLT, skyTop, target,
+                0.34F, 0xFF55C8FF, 11, 0.28F, -1);
+        SpawnVfxS2C.broadcastPoint(level, VfxType.LIGHTNING_RING, target.add(0, 0.15, 0),
+                (float) LIGHTNING_RADIUS, 0xFF5CCEFF, 12, 0.0F);
 
         level.sendParticles(ParticleTypes.EXPLOSION, target.x, target.y + 0.5, target.z, 3, 0.7, 0.3, 0.7, 0.0);
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.x, target.y + 0.8, target.z, 44, 1.8, 1.2, 1.8, 0.3);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.x, target.y + 0.8, target.z, 24, 1.4, 1.0, 1.4, 0.26);
         level.playSound(null, target.x, target.y, target.z,
                 SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.95F);
         level.playSound(null, target.x, target.y, target.z,
@@ -136,7 +137,7 @@ public class StormbreakerItem extends ArtifactItem {
                 new AABB(target, target).inflate(LIGHTNING_RADIUS), e -> e != player && e.isAlive())) {
             int savedInvuln = victim.invulnerableTime;
             victim.invulnerableTime = 0;
-            victim.hurtServer(level, level.damageSources().indirectMagic(bolt != null ? bolt : player, player), LIGHTNING_DAMAGE);
+            victim.hurtServer(level, level.damageSources().indirectMagic(player, player), LIGHTNING_DAMAGE);
             victim.invulnerableTime = Math.max(savedInvuln, victim.invulnerableTime);
 
             Vec3 diff = victim.position().subtract(target);
@@ -159,9 +160,12 @@ public class StormbreakerItem extends ArtifactItem {
         target.hurtServer(level, level.damageSources().indirectMagic(attacker, attacker), THUNDER_SPARK_DAMAGE);
         target.invulnerableTime = Math.max(savedInvuln, target.invulnerableTime);
 
+        SpawnVfxS2C.broadcastPoint(level, VfxType.IMPACT_SPARK_BURST,
+                target.position().add(0, target.getBbHeight() * 0.55, 0),
+                1.6F, 0xFF66D8FF, 8, 0.0F);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                 target.getX(), target.getY() + target.getBbHeight() * 0.55, target.getZ(),
-                26, 0.45, 0.55, 0.45, 0.24);
+                16, 0.45, 0.55, 0.45, 0.22);
         level.playSound(null, target.getX(), target.getY(), target.getZ(),
                 SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.65F, 1.3F);
     }
@@ -169,14 +173,13 @@ public class StormbreakerItem extends ArtifactItem {
     @Override
     protected void onUnlocked(ServerPlayer player, HeroKit kit) {
         ServerLevel level = player.level();
-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
-        if (bolt != null) {
-            bolt.snapTo(player.position());
-            bolt.setVisualOnly(true);
-            level.addFreshEntity(bolt);
-        }
+        Vec3 pos = player.position();
+        SpawnVfxS2C.broadcast(level, VfxType.LIGHTNING_BOLT, pos.add(0, 28, 0), pos,
+                0.34F, 0xFF55C8FF, 12, 0.25F, -1);
+        SpawnVfxS2C.broadcastPoint(level, VfxType.LIGHTNING_RING, pos.add(0, 0.15, 0),
+                4.2F, 0xFF5CCEFF, 14, 0.0F);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                 player.getX(), player.getY() + 1.0, player.getZ(),
-                28, 0.7, 0.9, 0.7, 0.24);
+                18, 0.7, 0.9, 0.7, 0.22);
     }
 }

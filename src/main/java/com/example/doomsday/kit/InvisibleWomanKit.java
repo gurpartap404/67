@@ -1,6 +1,8 @@
 package com.example.doomsday.kit;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.network.SpawnVfxS2C;
+import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
 import com.example.doomsday.power.HeroKit;
@@ -105,12 +107,8 @@ public class InvisibleWomanKit implements HeroKit {
     }
 
     private static void spawnPsionicRing(ServerLevel level, Vec3 center, double radius, int points) {
-        for (int i = 0; i < points; i++) {
-            double angle = (Math.PI * 2.0 * i) / points;
-            level.sendParticles(ParticleTypes.END_ROD,
-                    center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius,
-                    1, 0.04, 0.06, 0.04, 0.0);
-        }
+        SpawnVfxS2C.broadcastPoint(level, VfxType.KINETIC_RING, center,
+                (float) radius, 0xFF9AF0FF, 12, 0.0F);
     }
 
     private static void hurtMagicIgnoreInvuln(ServerLevel level, LivingEntity victim, ServerPlayer caster, float damage) {
@@ -145,11 +143,9 @@ public class InvisibleWomanKit implements HeroKit {
             Vec3 origin = player.getEyePosition();
             Vec3 look = player.getLookAngle().normalize();
 
-            for (double d = 1.5; d <= RANGE; d += 1.5) {
-                Vec3 p = origin.add(look.scale(d));
-                level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 3, 0.7, 0.7, 0.7, 0.04);
-                level.sendParticles(ParticleTypes.CLOUD, p.x, p.y, p.z, 2, 0.6, 0.5, 0.6, 0.02);
-            }
+            SpawnVfxS2C.broadcast(level, VfxType.SONIC_WAVE,
+                    origin.add(look.scale(0.6)), origin.add(look.scale(RANGE)),
+                    8.5F, 0xFF98F2FF, 14, 0.16F, -1);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9F, 1.5F);
 
@@ -204,6 +200,8 @@ public class InvisibleWomanKit implements HeroKit {
         public boolean activate(ServerPlayer player, float power) {
             domeTicks.put(player.getUUID(), 160);
             player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 160, 5)); // Absorption VI
+            SpawnVfxS2C.broadcastEntity(player.level(), VfxType.FORCE_BUBBLE, player,
+                    2.8F, 0xFF9AF2FF, 160, 0.14F);
             spawnPsionicRing(player.level(), player.position().add(0, 1.0, 0), 4.0, 26);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9F, 1.35F);
@@ -229,10 +227,9 @@ public class InvisibleWomanKit implements HeroKit {
                     eye, eye.add(look.scale(RANGE)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
             Vec3 center = hit.getType() != HitResult.Type.MISS ? hit.getLocation() : eye.add(look.scale(12.0));
 
-            spawnPsionicRing(level, center.add(0, 0.8, 0), RADIUS * 0.5, 24);
-            spawnPsionicRing(level, center.add(0, 1.2, 0), RADIUS, 36);
-            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.8, center.z, 8, 2.5, 1.0, 2.5, 0.0);
-            level.sendParticles(ParticleTypes.END_ROD, center.x, center.y + 1.0, center.z, 60, 4.0, 2.0, 4.0, 0.25);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.GRAVITY_IMPLOSION, center.add(0, 0.8, 0),
+                    (float) RADIUS, 0xFFB06EFF, 22, 0.62F);
+            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.8, center.z, 6, 2.2, 0.9, 2.2, 0.0);
             level.playSound(null, center.x, center.y, center.z,
                     SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.7F);
 

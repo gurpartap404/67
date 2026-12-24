@@ -1,6 +1,8 @@
 package com.example.doomsday.kit;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.network.SpawnVfxS2C;
+import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
 import com.example.doomsday.power.HeroKit;
@@ -124,23 +126,13 @@ public class HumanTorchKit implements HeroKit {
     }
 
     private static void spawnFireRing(ServerLevel level, Vec3 center, double radius, int points) {
-        for (int i = 0; i < points; i++) {
-            double angle = (Math.PI * 2.0 * i) / points;
-            level.sendParticles(ParticleTypes.FLAME,
-                    center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius,
-                    1, 0.06, 0.12, 0.06, 0.02);
-        }
+        SpawnVfxS2C.broadcastPoint(level, VfxType.SOLAR_RING, center,
+                (float) radius, 0xFFFF6E1A, 12, 0.0F);
     }
 
     private static void spawnFireTrail(ServerLevel level, Vec3 from, Vec3 to) {
-        Vec3 diff = to.subtract(from);
-        int steps = Math.max(8, (int) (diff.length() * 1.8));
-        for (int i = 0; i <= steps; i++) {
-            double t = (double) i / steps;
-            level.sendParticles(ParticleTypes.FLAME,
-                    from.x + diff.x * t, from.y + diff.y * t, from.z + diff.z * t,
-                    2, 0.1, 0.1, 0.1, 0.02);
-        }
+        SpawnVfxS2C.broadcast(level, VfxType.MISSILE_RIBBON, from, to,
+                0.18F, 0xFFFF6215, 11, 0.14F, -1);
     }
 
     private static void hurtMagicIgnoreInvuln(ServerLevel level, LivingEntity victim, ServerPlayer caster, float damage) {
@@ -200,9 +192,10 @@ public class HumanTorchKit implements HeroKit {
             Vec3 impact = entityHit != null ? entityHit.getEntity().position().add(0, 0.7, 0) : traceEnd;
 
             spawnFireTrail(level, eye.add(look.scale(0.8)), impact);
-            level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 5, 0.8, 0.5, 0.8, 0.0);
-            level.sendParticles(ParticleTypes.FLAME, impact.x, impact.y, impact.z, 40, 1.8, 1.2, 1.8, 0.16);
-            level.sendParticles(ParticleTypes.LAVA, impact.x, impact.y, impact.z, 12, 0.8, 0.6, 0.8, 0.08);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.SOLAR_BLAST, impact,
+                    (float) RADIUS, 0xFFFF6E1A, 14, 0.28F);
+            level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 4, 0.7, 0.5, 0.7, 0.0);
+            level.sendParticles(ParticleTypes.FLAME, impact.x, impact.y, impact.z, 22, 1.4, 0.9, 1.4, 0.14);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.9F, 0.95F);
             level.playSound(null, impact.x, impact.y, impact.z,
@@ -230,6 +223,10 @@ public class HumanTorchKit implements HeroKit {
             Vec3 look = player.getLookAngle().normalize();
             Vec3 vel = new Vec3(look.x * 2.1, Math.max(0.25, look.y * 1.4 + 0.25), look.z * 2.1);
             dashes.put(player.getUUID(), new DashState(14, vel, power));
+            Vec3 origin = player.position().add(0, 0.7, 0);
+            SpawnVfxS2C.broadcast(player.level(), VfxType.THRUSTER_FLARE, origin,
+                    origin.subtract(look.scale(3.0)), 2.5F, 0xFFFF6818, 12, 0.18F, -1);
+            spawnFireRing(player.level(), player.position().add(0, 0.2, 0), 3.6, 20);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.0F, 1.1F);
             return true;
@@ -265,12 +262,12 @@ public class HumanTorchKit implements HeroKit {
         public boolean activate(ServerPlayer player, float power) {
             ServerLevel level = player.level();
             Vec3 center = player.position();
-            for (double r = 3.5; r <= RADIUS; r += 3.5) {
-                spawnFireRing(level, center.add(0, 0.7, 0), r, (int) (r * 4.0));
-            }
-            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 1.0, center.z, 16, 5.5, 2.0, 5.5, 0.0);
-            level.sendParticles(ParticleTypes.FLAME, center.x, center.y + 1.0, center.z, 120, 6.5, 2.5, 6.5, 0.3);
-            level.sendParticles(ParticleTypes.LAVA, center.x, center.y + 1.0, center.z, 40, 4.5, 2.0, 4.5, 0.2);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.SOLAR_BLAST, center.add(0, 1.0, 0),
+                    (float) RADIUS, 0xFFFF5E14, 24, 0.92F);
+            SpawnVfxS2C.broadcastPoint(level, VfxType.SOLAR_RING, center.add(0, 0.35, 0),
+                    (float) (RADIUS * 1.15), 0xFFFFB22E, 22, 0.0F);
+            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 1.0, center.z, 10, 4.5, 1.6, 4.5, 0.0);
+            level.sendParticles(ParticleTypes.FLAME, center.x, center.y + 1.0, center.z, 55, 5.2, 2.0, 5.2, 0.24);
             level.playSound(null, center.x, center.y, center.z,
                     SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.6F);
             level.playSound(null, center.x, center.y, center.z,

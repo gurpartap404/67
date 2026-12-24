@@ -1,6 +1,8 @@
 package com.example.doomsday.kit;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.network.SpawnVfxS2C;
+import com.example.doomsday.network.VfxType;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
 import com.example.doomsday.power.HeroKit;
@@ -16,9 +18,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
@@ -151,20 +150,20 @@ public class ThorKit implements HeroKit {
 
     private static void detonateSlam(ServerPlayer player, ServerLevel level, float power) {
         Vec3 center = player.position();
-        spawnVisualBolt(level, center);
-        // Massive circular ring of 10 visual lightning bolts radiating outward
+        spawnVisualBolt(level, center, 0.42F, 12, 0.72F);
+        // Massive circular ring of 10 procedural jagged lightning bolts radiating outward
         int ringBolts = 10;
         double boltRadius = 6.0;
         for (int i = 0; i < ringBolts; i++) {
             double angle = (Math.PI * 2.0 * i) / ringBolts;
             Vec3 bp = center.add(Math.cos(angle) * boltRadius, 0.0, Math.sin(angle) * boltRadius);
-            spawnVisualBolt(level, bp);
+            spawnVisualBolt(level, bp, 0.28F, 11, 0.0F);
         }
 
-        level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.5, center.z, 10, 3.0, 0.6, 3.0, 0.0);
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y + 0.5, center.z, 90, 4.2, 1.0, 4.2, 0.38);
-        spawnRing(level, center.add(0, 0.25, 0), 4.0, 26);
-        spawnRing(level, center.add(0, 0.35, 0), 7.5, 40);
+        level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.5, center.z, 8, 2.8, 0.5, 2.8, 0.0);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y + 0.5, center.z, 48, 3.8, 0.9, 3.8, 0.34);
+        spawnRing(level, center.add(0, 0.20, 0), 4.5, 14);
+        spawnRing(level, center.add(0, 0.28, 0), 8.2, 18);
         level.playSound(null, center.x, center.y, center.z,
                 SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.72F);
         level.playSound(null, center.x, center.y, center.z,
@@ -194,10 +193,10 @@ public class ThorKit implements HeroKit {
             strikePos = new Vec3(origin.x + Math.cos(angle) * dist, origin.y, origin.z + Math.sin(angle) * dist);
         }
 
-        LightningBolt bolt = spawnVisualBolt(level, strikePos);
+        spawnVisualBolt(level, strikePos, 0.26F, 9, 0.14F);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                 strikePos.x, strikePos.y + 0.5, strikePos.z,
-                22, 0.85, 0.95, 0.85, 0.24);
+                16, 0.85, 0.95, 0.85, 0.22);
         level.playSound(null, strikePos.x, strikePos.y, strikePos.z,
                 SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.75F, 0.95F + level.random.nextFloat() * 0.25F);
 
@@ -206,30 +205,29 @@ public class ThorKit implements HeroKit {
                 new AABB(strikePos, strikePos).inflate(3.2), e -> e != player && e.isAlive())) {
             int savedInvuln = victim.invulnerableTime;
             victim.invulnerableTime = 0;
-            victim.hurtServer(level, level.damageSources().indirectMagic(bolt != null ? bolt : player, player), damage);
+            victim.hurtServer(level, level.damageSources().indirectMagic(player, player), damage);
             victim.invulnerableTime = Math.max(savedInvuln, victim.invulnerableTime);
             knockbackFrom(victim, strikePos, 0.85, 0.45);
         }
     }
 
-    private static LightningBolt spawnVisualBolt(ServerLevel level, Vec3 pos) {
-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
-        if (bolt == null) return null;
-        bolt.snapTo(pos);
-        bolt.setVisualOnly(true);
-        level.addFreshEntity(bolt);
-        return bolt;
+    private static void spawnVisualBolt(ServerLevel level, Vec3 pos) {
+        spawnVisualBolt(level, pos, 0.30F, 10, 0.20F);
     }
 
-    private static void spawnRing(ServerLevel level, Vec3 center, double radius, int points) {
-        for (int i = 0; i < points; i++) {
-            double angle = (Math.PI * 2.0 * i) / points;
-            level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                    center.x + Math.cos(angle) * radius,
-                    center.y,
-                    center.z + Math.sin(angle) * radius,
-                    1, 0.05, 0.05, 0.05, 0.02);
-        }
+    private static void spawnVisualBolt(ServerLevel level, Vec3 groundPos, float width, int durationTicks, float shake) {
+        Vec3 skyTop = groundPos.add(
+                (level.random.nextDouble() - 0.5) * 4.5,
+                26.0 + level.random.nextDouble() * 8.0,
+                (level.random.nextDouble() - 0.5) * 4.5);
+        SpawnVfxS2C.broadcast(level, VfxType.LIGHTNING_BOLT, skyTop, groundPos,
+                width, 0xFF55C8FF, durationTicks, shake, -1);
+    }
+
+    private static void spawnRing(ServerLevel level, Vec3 center, double radius, int durationOrPoints) {
+        int ticks = Math.max(8, Math.min(20, durationOrPoints / 2 + 6));
+        SpawnVfxS2C.broadcastPoint(level, VfxType.LIGHTNING_RING, center,
+                (float) radius, 0xFF5CCEFF, ticks, 0.0F);
     }
 
     private static void hurtMagic(ServerLevel level, LivingEntity victim, ServerPlayer caster,
@@ -321,14 +319,12 @@ public class ThorKit implements HeroKit {
             ServerLevel level = player.level();
             Vec3 target = raycastTarget(player, level, RANGE);
 
-            LightningBolt bolt = spawnVisualBolt(level, target);
-            if (bolt == null) return false;
-
+            spawnVisualBolt(level, target, 0.40F, 12, 0.36F);
             level.sendParticles(ParticleTypes.EXPLOSION, target.x, target.y + 0.6, target.z, 4, 0.9, 0.4, 0.9, 0.0);
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                     target.x, target.y + 0.8, target.z,
-                    55, 2.2, 1.3, 2.2, 0.32);
-            spawnRing(level, target.add(0, 0.3, 0), RADIUS, 30);
+                    28, 1.8, 1.1, 1.8, 0.28);
+            spawnRing(level, target.add(0, 0.22, 0), RADIUS, 16);
             level.playSound(null, target.x, target.y, target.z,
                     SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.85F);
             level.playSound(null, target.x, target.y, target.z,
@@ -339,7 +335,7 @@ public class ThorKit implements HeroKit {
                     new AABB(target, target).inflate(RADIUS), e -> e != player && e.isAlive())) {
                 int savedInvuln = victim.invulnerableTime;
                 victim.invulnerableTime = 0;
-                victim.hurtServer(level, level.damageSources().indirectMagic(bolt, player), damage);
+                victim.hurtServer(level, level.damageSources().indirectMagic(player, player), damage);
                 victim.invulnerableTime = Math.max(savedInvuln, victim.invulnerableTime);
                 knockbackFrom(victim, target, 1.55, 0.72);
             }
@@ -374,9 +370,11 @@ public class ThorKit implements HeroKit {
             player.resetFallDistance();
 
             ServerLevel level = player.level();
+            SpawnVfxS2C.broadcastPoint(level, VfxType.LIGHTNING_RING, player.position().add(0, 0.2, 0),
+                    3.6F, 0xFF66D8FF, 12, 0.22F);
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                     player.getX(), player.getY() + 0.5, player.getZ(),
-                    34, 0.8, 0.8, 0.8, 0.28);
+                    24, 0.8, 0.8, 0.8, 0.24);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.95F, 1.4F);
 
@@ -399,7 +397,7 @@ public class ThorKit implements HeroKit {
             player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 160, 1));
 
             ServerLevel level = player.level();
-            spawnRing(level, player.position().add(0, 0.4, 0), 4.6, 28);
+            spawnRing(level, player.position().add(0, 0.4, 0), 4.8, 18);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.8F);
             player.displayClientMessage(Component.translatable("message.doomsdayheroes.stormcall_active"), true);
@@ -421,19 +419,21 @@ public class ThorKit implements HeroKit {
             ServerLevel level = player.level();
             Vec3 eye = player.getEyePosition();
             Vec3 dir = player.getLookAngle().normalize();
-            Vec3 start = eye.add(dir.scale(1.6));
+            Vec3 start = eye.add(dir.scale(1.4));
             Vec3 end = start.add(dir.scale(LENGTH));
 
-            for (int i = 0; i <= 48; i++) {
+            // Massive forward jagged lightning beam + parallel crackling arcs + descending bolts
+            SpawnVfxS2C.broadcast(level, VfxType.LIGHTNING_BOLT, start, end,
+                    0.55F, 0xFF4CC4FF, 15, 0.65F, -1);
+            SpawnVfxS2C.broadcast(level, VfxType.PLASMA_BEAM, start, end,
+                    0.42F, 0xFF70DAFF, 12, 0.0F, -1);
+            for (int i = 10; i <= 42; i += 10) {
                 Vec3 p = start.add(dir.scale(i));
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 8, 0.75, 0.75, 0.75, 0.16);
-                if (i % 4 == 0) {
-                    level.sendParticles(ParticleTypes.EXPLOSION, p.x, p.y, p.z, 2, 0.5, 0.5, 0.5, 0.0);
-                }
-                if (i % 8 == 0) {
-                    spawnVisualBolt(level, p);
-                }
+                spawnVisualBolt(level, p, 0.28F, 11, 0.0F);
+                level.sendParticles(ParticleTypes.EXPLOSION, p.x, p.y, p.z, 2, 0.5, 0.5, 0.5, 0.0);
             }
+            SpawnVfxS2C.broadcastPoint(level, VfxType.LIGHTNING_RING, player.position().add(0, 0.2, 0),
+                    5.5F, 0xFF66D8FF, 14, 0.0F);
 
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.65F);
