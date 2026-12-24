@@ -17,6 +17,8 @@
   "kit.doomsdayheroes.human_torch": "Human Torch",
   "kit.doomsdayheroes.invisible_woman": "Invisible Woman",
   "kit.doomsdayheroes.the_thing": "The Thing",
+  "kit.doomsdayheroes.iron_man": "Iron Man",
+  "kit.doomsdayheroes.captain_america": "Captain America",
 
   "ability.doomsdayheroes.thor_lightning": "Bifrost Lightning",
   "ability.doomsdayheroes.thor_leap": "Thunder Sky-Smash",
@@ -47,6 +49,16 @@
   "ability.doomsdayheroes.thing_unbreakable": "Unbreakable",
   "ability.doomsdayheroes.thing_earthquake": "Earthquake",
 
+  "ability.doomsdayheroes.iron_repulsor": "Repulsor Shot",
+  "ability.doomsdayheroes.iron_thrusters": "Jetpack Thrusters",
+  "ability.doomsdayheroes.iron_missiles": "Micro-Missiles",
+  "ability.doomsdayheroes.iron_unibeam": "Unibeam",
+
+  "ability.doomsdayheroes.cap_shield_bash": "Shield Bash",
+  "ability.doomsdayheroes.cap_ricochet": "Ricochet Throw",
+  "ability.doomsdayheroes.cap_leap": "Shockwave Leap",
+  "ability.doomsdayheroes.cap_rally": "Soldier's Rally",
+
   "key.category.doomsdayheroes.powers": "Doomsday Heroes",
   "key.doomsdayheroes.primary": "Primary Ability (R)",
   "key.doomsdayheroes.secondary": "Secondary Ability (G)",
@@ -76,5 +88,8 @@
   "message.doomsdayheroes.force_dome_active": "FORCE DOME!",
   "message.doomsdayheroes.gravity_crush_active": "GRAVITY CRUSH!",
   "message.doomsdayheroes.unbreakable_active": "UNBREAKABLE!",
-  "message.doomsdayheroes.earthquake_active": "EARTHQUAKE!"
+  "message.doomsdayheroes.earthquake_active": "EARTHQUAKE!",
+  "message.doomsdayheroes.missiles_active": "MICRO-MISSILES!",
+  "message.doomsdayheroes.unibeam_active": "UNIBEAM!",
+  "message.doomsdayheroes.rally_active": "SOLDIER'S RALLY!"
 }

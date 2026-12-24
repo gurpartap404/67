@@ -4,6 +4,7 @@ import com.example.doomsday.DoomsdayHeroes;
 import com.example.doomsday.item.ModItems;
 import com.example.doomsday.kit.DoomKit;
 import com.example.doomsday.kit.HumanTorchKit;
+import com.example.doomsday.kit.IronManKit;
 import com.example.doomsday.kit.ThorKit;
 import com.example.doomsday.network.SyncHeroSuitS2C;
 import com.example.doomsday.network.SyncPowerS2C;
@@ -150,12 +151,15 @@ public final class PowerManager {
     public static boolean shouldGrantFlight(ServerPlayer player) {
         if (!player.isAlive()) return false;
         Identifier active = data(player).active;
-        if (ThorKit.ID.equals(active) || DoomKit.ID.equals(active) || HumanTorchKit.ID.equals(active)) return true;
+        if (ThorKit.ID.equals(active) || DoomKit.ID.equals(active)
+                || HumanTorchKit.ID.equals(active) || IronManKit.ID.equals(active)) return true;
         if (isWearingDoomArmor(player)) return true;
         return player.getMainHandItem().is(ModItems.STORMBREAKER_SHARD)
                 || player.getOffhandItem().is(ModItems.STORMBREAKER_SHARD)
                 || player.getMainHandItem().is(ModItems.SOLAR_FLARE)
-                || player.getOffhandItem().is(ModItems.SOLAR_FLARE);
+                || player.getOffhandItem().is(ModItems.SOLAR_FLARE)
+                || player.getMainHandItem().is(ModItems.NANOTECH_NODE)
+                || player.getOffhandItem().is(ModItems.NANOTECH_NODE);
     }
 
     public static boolean isWearingDoomArmor(ServerPlayer player) {
@@ -173,33 +177,13 @@ public final class PowerManager {
         return !stack.isEmpty() && Boolean.TRUE.equals(stack.get(ModItems.DOOM_SUMMONED));
     }
 
+    /** Clears legacy auto-equipped Doom armor pieces so they never cover up real 64x64 player skins. */
     public static void syncDoomArmor(ServerPlayer player) {
         if (!player.isAlive()) return;
-        boolean doomActive = DoomKit.ID.equals(data(player).active);
-        boolean wearingRealMask = player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.LATVERIAN_MASK)
-                && !isSummonedDoomPiece(player.getItemBySlot(EquipmentSlot.HEAD));
-        boolean wantFullSuit = doomActive || wearingRealMask;
-
-        if (wantFullSuit) {
-            ensureSummonedSlot(player, EquipmentSlot.HEAD, ModItems.LATVERIAN_MASK);
-            ensureSummonedSlot(player, EquipmentSlot.CHEST, ModItems.DOOM_CHESTPLATE);
-            ensureSummonedSlot(player, EquipmentSlot.LEGS, ModItems.DOOM_LEGGINGS);
-            ensureSummonedSlot(player, EquipmentSlot.FEET, ModItems.DOOM_BOOTS);
-        } else {
-            clearSummonedSlot(player, EquipmentSlot.HEAD);
-            clearSummonedSlot(player, EquipmentSlot.CHEST);
-            clearSummonedSlot(player, EquipmentSlot.LEGS);
-            clearSummonedSlot(player, EquipmentSlot.FEET);
-        }
-    }
-
-    private static void ensureSummonedSlot(ServerPlayer player, EquipmentSlot slot, Item item) {
-        ItemStack current = player.getItemBySlot(slot);
-        if (current.isEmpty()) {
-            ItemStack summoned = new ItemStack(item);
-            summoned.set(ModItems.DOOM_SUMMONED, Boolean.TRUE);
-            player.setItemSlot(slot, summoned);
-        }
+        clearSummonedSlot(player, EquipmentSlot.HEAD);
+        clearSummonedSlot(player, EquipmentSlot.CHEST);
+        clearSummonedSlot(player, EquipmentSlot.LEGS);
+        clearSummonedSlot(player, EquipmentSlot.FEET);
     }
 
     private static void clearSummonedSlot(ServerPlayer player, EquipmentSlot slot) {
@@ -301,6 +285,9 @@ public final class PowerManager {
     }
 
     private static void spawnFlightParticles(ServerPlayer player, Identifier active) {
+        boolean ironVisual = IronManKit.ID.equals(active)
+                || player.getMainHandItem().is(ModItems.NANOTECH_NODE)
+                || player.getOffhandItem().is(ModItems.NANOTECH_NODE);
         boolean torchVisual = HumanTorchKit.ID.equals(active)
                 || player.getMainHandItem().is(ModItems.SOLAR_FLARE)
                 || player.getOffhandItem().is(ModItems.SOLAR_FLARE);
@@ -308,13 +295,16 @@ public final class PowerManager {
         boolean thorVisual = ThorKit.ID.equals(active)
                 || player.getMainHandItem().is(ModItems.STORMBREAKER_SHARD)
                 || player.getOffhandItem().is(ModItems.STORMBREAKER_SHARD);
-        if (!torchVisual && !doomVisual && !thorVisual) return;
+        if (!ironVisual && !torchVisual && !doomVisual && !thorVisual) return;
 
         ServerLevel level = player.level();
         double x = player.getX();
         double y = player.getY() + 0.1;
         double z = player.getZ();
-        if (torchVisual) {
+        if (ironVisual) {
+            level.sendParticles(ParticleTypes.FLAME, x, y, z, 3, 0.22, 0.08, 0.22, 0.03);
+            level.sendParticles(ParticleTypes.CLOUD, x, y - 0.1, z, 2, 0.2, 0.06, 0.2, 0.01);
+        } else if (torchVisual) {
             level.sendParticles(ParticleTypes.FLAME, x, y, z, 4, 0.28, 0.1, 0.28, 0.04);
             if (player.tickCount % 4 == 0) {
                 level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 2, 0.2, 0.08, 0.2, 0.03);

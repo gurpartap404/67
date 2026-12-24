@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.example.doomsday.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AbstractClientPlayerSkinMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

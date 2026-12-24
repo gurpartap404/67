@@ -8,6 +8,12 @@
     "main": ["com.example.doomsday.DoomsdayHeroes"],
     "client": ["com.example.doomsday.client.DoomsdayHeroesClient"]
   },
+  "mixins": [
+    {
+      "config": "doomsdayheroes.client.mixins.json",
+      "environment": "client"
+    }
+  ],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "1.21.11",

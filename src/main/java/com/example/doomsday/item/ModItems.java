@@ -1,9 +1,11 @@
 package com.example.doomsday.item;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.kit.CaptainAmericaKit;
 import com.example.doomsday.kit.DoomKit;
 import com.example.doomsday.kit.HumanTorchKit;
 import com.example.doomsday.kit.InvisibleWomanKit;
+import com.example.doomsday.kit.IronManKit;
 import com.example.doomsday.kit.MrFantasticKit;
 import com.example.doomsday.kit.ThingKit;
 import com.example.doomsday.kit.ThorKit;
@@ -25,8 +27,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
-import net.minecraft.world.item.equipment.EquipmentAsset;
-import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.item.equipment.Equippable;
 
 public final class ModItems {
@@ -38,26 +38,13 @@ public final class ModItems {
                     .networkSynchronized(Identifier.STREAM_CODEC)
                     .build());
 
-    /** Marks auto-equipped Doom armor pieces so removing the mask/kit cleans them up safely. */
+    /** Marks legacy auto-equipped Doom armor pieces so existing saves clean them up safely. */
     public static final DataComponentType<Boolean> DOOM_SUMMONED = Registry.register(
             BuiltInRegistries.DATA_COMPONENT_TYPE, DoomsdayHeroes.id("doom_summoned"),
             DataComponentType.<Boolean>builder()
                     .persistent(Codec.BOOL)
                     .networkSynchronized(ByteBufCodecs.BOOL)
                     .build());
-
-    public static final ResourceKey<EquipmentAsset> DOOM_EQUIPMENT_ASSET =
-            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("doom"));
-    public static final ResourceKey<EquipmentAsset> THOR_EQUIPMENT_ASSET =
-            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("thor"));
-    public static final ResourceKey<EquipmentAsset> MR_FANTASTIC_EQUIPMENT_ASSET =
-            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("mr_fantastic"));
-    public static final ResourceKey<EquipmentAsset> HUMAN_TORCH_EQUIPMENT_ASSET =
-            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("human_torch"));
-    public static final ResourceKey<EquipmentAsset> INVISIBLE_WOMAN_EQUIPMENT_ASSET =
-            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("invisible_woman"));
-    public static final ResourceKey<EquipmentAsset> THE_THING_EQUIPMENT_ASSET =
-            ResourceKey.create(EquipmentAssets.ROOT_ID, DoomsdayHeroes.id("the_thing"));
 
     public static Item STORMBREAKER_SHARD;
     public static Item LATVERIAN_MASK;
@@ -70,6 +57,10 @@ public final class ModItems {
     public static Item SOLAR_FLARE;
     public static Item PSIONIC_CORE;
     public static Item COSMIC_STONE;
+
+    // Phase 3 artifacts
+    public static Item NANOTECH_NODE;
+    public static Item SUPER_SOLDIER_SERUM;
 
     public static void register() {
         // 1.0 base player damage + 20.0 = 21.0 total base attack damage
@@ -104,11 +95,13 @@ public final class ModItems {
         DOOM_LEGGINGS = registerDoomArmorPiece("doom_leggings", EquipmentSlot.LEGS, EquipmentSlotGroup.LEGS, 7.0, 3.0);
         DOOM_BOOTS = registerDoomArmorPiece("doom_boots", EquipmentSlot.FEET, EquipmentSlotGroup.FEET, 4.0, 3.0);
 
-        // Non-consumable Fantastic Four artifacts
+        // Non-consumable hero artifacts (Fantastic Four + Phase 3)
         ELASTIC_SERUM = registerArtifact("elastic_serum", MrFantasticKit.ID);
         SOLAR_FLARE = registerArtifact("solar_flare", HumanTorchKit.ID);
         PSIONIC_CORE = registerArtifact("psionic_core", InvisibleWomanKit.ID);
         COSMIC_STONE = registerArtifact("cosmic_stone", ThingKit.ID);
+        NANOTECH_NODE = registerArtifact("nanotech_node", IronManKit.ID);
+        SUPER_SOLDIER_SERUM = registerArtifact("super_soldier_serum", CaptainAmericaKit.ID);
 
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(entries -> {
             entries.accept(STORMBREAKER_SHARD);
@@ -117,6 +110,8 @@ public final class ModItems {
             entries.accept(SOLAR_FLARE);
             entries.accept(PSIONIC_CORE);
             entries.accept(COSMIC_STONE);
+            entries.accept(NANOTECH_NODE);
+            entries.accept(SUPER_SOLDIER_SERUM);
         });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> {
             entries.accept(STORMBREAKER_SHARD);
@@ -128,6 +123,8 @@ public final class ModItems {
             entries.accept(SOLAR_FLARE);
             entries.accept(PSIONIC_CORE);
             entries.accept(COSMIC_STONE);
+            entries.accept(NANOTECH_NODE);
+            entries.accept(SUPER_SOLDIER_SERUM);
         });
     }
 
@@ -152,9 +149,9 @@ public final class ModItems {
     }
 
     private static Equippable doomEquippable(EquipmentSlot slot) {
+        // No fake equipment asset layer — real 64x64 skins replace the player model via AbstractClientPlayerSkinMixin
         return Equippable.builder(slot)
                 .setEquipSound(SoundEvents.ARMOR_EQUIP_IRON)
-                .setAsset(DOOM_EQUIPMENT_ASSET)
                 .setDispensable(true)
                 .setSwappable(true)
                 .setDamageOnHurt(false)
