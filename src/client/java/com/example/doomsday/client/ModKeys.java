@@ -10,6 +10,7 @@ public final class ModKeys {
     public static KeyMapping PRIMARY;
     public static KeyMapping SECONDARY;
     public static KeyMapping TERTIARY;
+    public static KeyMapping QUATERNARY;
     public static KeyMapping MENU;
 
     public static void register() {
@@ -17,6 +18,7 @@ public final class ModKeys {
         PRIMARY = key("primary", GLFW.GLFW_KEY_R, category);
         SECONDARY = key("secondary", GLFW.GLFW_KEY_G, category);
         TERTIARY = key("tertiary", GLFW.GLFW_KEY_V, category);
+        QUATERNARY = key("quaternary", GLFW.GLFW_KEY_C, category);
         MENU = key("menu", GLFW.GLFW_KEY_K, category);
     }
 

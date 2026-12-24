@@ -1,6 +1,9 @@
 {
   "item.doomsdayheroes.stormbreaker_shard": "Stormbreaker Shard",
   "item.doomsdayheroes.latverian_mask": "Latverian Mask",
+  "item.doomsdayheroes.doom_chestplate": "Doctor Doom Chestplate",
+  "item.doomsdayheroes.doom_leggings": "Doctor Doom Leggings",
+  "item.doomsdayheroes.doom_boots": "Doctor Doom Boots",
   "item.doomsdayheroes.elastic_serum": "Elastic Serum",
   "item.doomsdayheroes.solar_flare": "Solar Flare",
   "item.doomsdayheroes.psionic_core": "Psionic Core",
@@ -14,19 +17,22 @@
   "ability.doomsdayheroes.thor_lightning": "Bifrost Lightning",
   "ability.doomsdayheroes.thor_leap": "Thunder Leap",
   "ability.doomsdayheroes.thor_stormcall": "Stormcall Aura",
+  "ability.doomsdayheroes.thor_godblast": "God-Blast",
   "ability.doomsdayheroes.doom_repulsor": "Arcane Repulsor",
   "ability.doomsdayheroes.doom_shield": "Doombot Shield",
   "ability.doomsdayheroes.doom_barrage": "Latverian Barrage",
+  "ability.doomsdayheroes.doom_cataclysm": "Doomsday Cataclysm",
 
   "key.category.doomsdayheroes.powers": "Doomsday Heroes",
   "key.doomsdayheroes.primary": "Primary Ability (R)",
   "key.doomsdayheroes.secondary": "Secondary Ability (G)",
   "key.doomsdayheroes.tertiary": "Tertiary Ability (V)",
+  "key.doomsdayheroes.quaternary": "Ultimate Ability (C)",
   "key.doomsdayheroes.menu": "Power Menu (K)",
 
   "screen.doomsdayheroes.powers": "Powers",
   "screen.doomsdayheroes.off": "Powers Off",
-  "screen.doomsdayheroes.controls": "R: Primary  |  G: Secondary  |  V: Tertiary",
+  "screen.doomsdayheroes.controls": "R: Primary  |  G: Secondary  |  V: Tertiary  |  C: Ultimate",
 
   "message.doomsdayheroes.no_kit": "You have no active power",
   "message.doomsdayheroes.empty_slot": "No ability in this slot",
@@ -36,5 +42,7 @@
   "message.doomsdayheroes.unlocked": "Power unlocked: %s",
   "message.doomsdayheroes.equipped": "Active power: %s",
   "message.doomsdayheroes.stormcall_active": "STORMCALL AURA!",
-  "message.doomsdayheroes.doom_shield_active": "DOOMBOT SHIELD!"
+  "message.doomsdayheroes.godblast_active": "GOD-BLAST!",
+  "message.doomsdayheroes.doom_shield_active": "DOOMBOT SHIELD!",
+  "message.doomsdayheroes.doom_cataclysm_active": "DOOMSDAY CATACLYSM!"
 }

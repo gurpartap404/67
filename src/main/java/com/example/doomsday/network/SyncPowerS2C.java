@@ -11,7 +11,7 @@ import java.util.*;
 
 public record SyncPowerS2C(Optional<Identifier> active, List<Identifier> unlocked, int energy,
                            int instability, int primaryCooldown, int secondaryCooldown,
-                           int tertiaryCooldown)
+                           int tertiaryCooldown, int quaternaryCooldown)
         implements CustomPacketPayload {
     public static final Type<SyncPowerS2C> TYPE = new Type<>(DoomsdayHeroes.id("sync_power"));
     public static final StreamCodec<RegistryFriendlyByteBuf, SyncPowerS2C> CODEC =
@@ -26,7 +26,8 @@ public record SyncPowerS2C(Optional<Identifier> active, List<Identifier> unlocke
                 d.instability,
                 cooldown(d, kit, AbilitySlot.PRIMARY),
                 cooldown(d, kit, AbilitySlot.SECONDARY),
-                cooldown(d, kit, AbilitySlot.TERTIARY));
+                cooldown(d, kit, AbilitySlot.TERTIARY),
+                cooldown(d, kit, AbilitySlot.QUATERNARY));
     }
 
     private static int cooldown(PowerData d, HeroKit kit, AbilitySlot slot) {
@@ -44,6 +45,7 @@ public record SyncPowerS2C(Optional<Identifier> active, List<Identifier> unlocke
         buf.writeVarInt(primaryCooldown);
         buf.writeVarInt(secondaryCooldown);
         buf.writeVarInt(tertiaryCooldown);
+        buf.writeVarInt(quaternaryCooldown);
     }
 
     private static SyncPowerS2C read(RegistryFriendlyByteBuf buf) {
@@ -55,6 +57,7 @@ public record SyncPowerS2C(Optional<Identifier> active, List<Identifier> unlocke
         return new SyncPowerS2C(
                 active,
                 unlocked,
+                buf.readVarInt(),
                 buf.readVarInt(),
                 buf.readVarInt(),
                 buf.readVarInt(),

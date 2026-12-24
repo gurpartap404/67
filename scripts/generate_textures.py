@@ -4,7 +4,12 @@
 from pathlib import Path
 from PIL import Image
 
-OUT_DIR = Path(__file__).resolve().parent.parent / "src/main/resources/assets/doomsdayheroes/textures/item"
+ASSETS_DIR = Path(__file__).resolve().parent.parent / "src/main/resources/assets/doomsdayheroes/textures"
+OUT_DIR = ASSETS_DIR / "item"
+EQUIP_HUMANOID_DIR = ASSETS_DIR / "entity/equipment/humanoid"
+EQUIP_LEGGINGS_DIR = ASSETS_DIR / "entity/equipment/humanoid_leggings"
+LEGACY_ARMOR_DIR = ASSETS_DIR / "models/armor"
+ENTITY_DIR = ASSETS_DIR / "entity"
 
 
 def render_grid(grid, palette, out_path):
@@ -257,10 +262,103 @@ def generate_all():
         "D": (18, 68, 172, 255),     # deep serum shadow
     }, OUT_DIR / "super_soldier_serum.png")
 
-    # Verify all 8 files exist and are 16x16 RGBA
+    # 9. doom_chestplate — Silver armored cuirass with emerald cloak shoulders & gold clasps
+    render_grid([
+        "..gGGg....gGGg..",
+        ".gGHHGg..gGHHGg.",
+        ".gGMYYSMMSYYMGg.",
+        "gGMSSLLLLSSMMGg.",
+        "gGMSLLLLLLSMMGg.",
+        "gGDMSSSSSSMMDGg.",
+        "gGGMSMMMMSSMGg..",
+        "..gGMSMMSSMGg...",
+        "..gGHHGGHHGg....",
+        "..gGGBYYBGGg....",
+        "..gGKYOOYKGg....",
+        "..gGGgYYgGGg....",
+        "..gGHHGGHHGg....",
+        "...gGGGGGGg.....",
+        "....gg..gg......",
+        "................",
+    ], {
+        "g": (14, 52, 28, 255),
+        "G": (24, 102, 50, 255),
+        "H": (44, 146, 74, 255),
+        "K": (28, 32, 38, 255),
+        "D": (76, 86, 98, 255),
+        "M": (122, 134, 148, 255),
+        "S": (172, 184, 198, 255),
+        "L": (222, 232, 242, 255),
+        "Y": (224, 184, 62, 255),
+        "O": (18, 22, 26, 255),
+        "B": (92, 58, 34, 255),
+    }, OUT_DIR / "doom_chestplate.png")
+
+    # 10. doom_leggings — Emerald tunic skirt, gold belt, and forged silver greaves
+    render_grid([
+        "................",
+        "..KKBBYYBBKK....",
+        "..KKKYOOYKKK....",
+        "..gGGgYYgGGg....",
+        "..gGHHGGHHGg....",
+        "..gGGg..gGGg....",
+        "..gGGg..gGGg....",
+        "..DMMD..DMMD....",
+        "..MSSM..MSSM....",
+        "..SLLS..SLLS....",
+        "..DMMD..DMMD....",
+        "..KDDK..KDDK....",
+        "..DMMD..DMMD....",
+        "..SLLS..SLLS....",
+        "..KDDK..KDDK....",
+        "................",
+    ], {
+        "g": (14, 52, 28, 255),
+        "G": (24, 102, 50, 255),
+        "H": (44, 146, 74, 255),
+        "K": (28, 32, 38, 255),
+        "D": (76, 86, 98, 255),
+        "M": (122, 134, 148, 255),
+        "S": (172, 184, 198, 255),
+        "L": (222, 232, 242, 255),
+        "Y": (224, 184, 62, 255),
+        "O": (18, 22, 26, 255),
+        "B": (92, 58, 34, 255),
+    }, OUT_DIR / "doom_leggings.png")
+
+    # 11. doom_boots — Heavy silver-iron armored sabatons with emerald trim
+    render_grid([
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        ".gGGGg..gGGGg...",
+        ".DMMMD..DMMMD...",
+        ".MSLSM..MSLSM...",
+        ".SLLLS..SLLLS...",
+        ".DMMMD..DMMMD...",
+        "DMSSMD..DMSSMD..",
+        "SLLLLD..DLLLLS..",
+        "MLLMMD..DMMLLM..",
+        "KKKKKK..KKKKKK..",
+        "................",
+    ], {
+        "g": (14, 52, 28, 255),
+        "G": (24, 102, 50, 255),
+        "K": (28, 32, 38, 255),
+        "D": (76, 86, 98, 255),
+        "M": (122, 134, 148, 255),
+        "S": (172, 184, 198, 255),
+        "L": (222, 232, 242, 255),
+    }, OUT_DIR / "doom_boots.png")
+
+    # Verify all 11 item icon files exist and are 16x16 RGBA
     expected = [
         "stormbreaker_shard", "latverian_mask", "elastic_serum", "solar_flare",
         "psionic_core", "cosmic_stone", "nanotech_node", "super_soldier_serum",
+        "doom_chestplate", "doom_leggings", "doom_boots",
     ]
     for name in expected:
         p = OUT_DIR / f"{name}.png"
@@ -268,6 +366,422 @@ def generate_all():
         assert im.size == (16, 16) and im.mode == "RGBA", f"Invalid texture {p}"
         print(f"Generated {p.relative_to(p.parents[6])} ({im.size[0]}x{im.size[1]} {im.mode})")
 
+    generate_doom_textures()
+
+
+def _fill(px, x0, y0, w, h, color):
+    for y in range(y0, y0 + h):
+        for x in range(x0, x0 + w):
+            px[x, y] = color
+
+
+def _draw_pattern(px, x0, y0, rows, pal):
+    for dy, row in enumerate(rows):
+        for dx, ch in enumerate(row):
+            if ch in (".", " "):
+                continue
+            px[x0 + dx, y0 + dy] = pal[ch]
+
+
+def _paint_doom_head_and_hood(px, pal):
+    # Inner head (8x8x8) at (0, 0) — forged steel mask surrounded by hood shadow
+    _fill(px, 8, 0, 8, 8, pal["g"])    # top (hood interior)
+    _fill(px, 16, 0, 8, 8, pal["K"])   # bottom (dark steel chin/neck)
+    _fill(px, 0, 8, 8, 8, pal["g"])    # right side
+    _fill(px, 16, 8, 8, 8, pal["g"])   # left side
+    _fill(px, 24, 8, 8, 8, pal["g"])   # back
+
+    # Side metallic cheek edges visible inside hood
+    _fill(px, 6, 9, 2, 6, pal["D"])
+    _fill(px, 7, 10, 1, 4, pal["M"])
+    _fill(px, 16, 9, 2, 6, pal["D"])
+    _fill(px, 16, 10, 1, 4, pal["M"])
+
+    # Front iron faceplate (8x8 at 8,8) — symmetrical forged steel mask with glowing eyes
+    _draw_pattern(px, 8, 8, [
+        "gDMMMMDg",
+        "DSSLLSSD",
+        "DMOSSOMD",
+        "DEWSSWED",
+        "DSLLLLSD",
+        "DMOMMOMD",
+        "DMMSSMMD",
+        "gDDSSDDg",
+    ], pal)
+
+    # Outer hood / hat layer (8x8x8) at (32, 0) — deep Latverian emerald cloak hood
+    _fill(px, 40, 0, 8, 8, pal["G"])   # hood top
+    _draw_pattern(px, 40, 0, [
+        "gGGGGGGg",
+        "GHHHHHHG",
+        "GHGGGGHG",
+        "GGGGGGGG",
+        "GGGggGGG",
+        "GGGGGGGG",
+        "gGggggGg",
+        "gGGGGGGg",
+    ], pal)
+    _fill(px, 48, 0, 8, 8, pal["g"])   # hood bottom
+
+    # Hood right side (32, 8) — draped cowl framing mask
+    _draw_pattern(px, 32, 8, [
+        ".gGGGGGg",
+        "gGHHHGGG",
+        "gGGGGGgG",
+        "gGggggGG",
+        "gGGGGGGG",
+        "gGHHGGGG",
+        ".gGGgGGG",
+        "..gGGGGg",
+    ], pal)
+    # Hood front rim (40, 8) — open in center to show iron mask cleanly
+    _draw_pattern(px, 40, 8, [
+        "gGHHHHGg",
+        "GH....HG",
+        "G......G",
+        "G......G",
+        "G......G",
+        "G......G",
+        "g......g",
+        "gG....Gg",
+    ], pal)
+    # Hood left side (48, 8) — mirror draped cowl
+    _draw_pattern(px, 48, 8, [
+        "gGGGGGg.",
+        "GGGHHHGG",
+        "GgGGGGg.",
+        "GGggggGg",
+        "GGGGGGGg",
+        "GGGGHHGg",
+        "GGGgGGg.",
+        "gGGGGg..",
+    ], pal)
+    # Hood back (56, 8) — vertical emerald folds
+    _draw_pattern(px, 56, 8, [
+        "gGHHHHGg",
+        "GGgHHgGG",
+        "GGgGGgGG",
+        "GHgGGgHG",
+        "GHGGGGHG",
+        "GGgGGgGG",
+        "GGgHHgGG",
+        "gGHHHHGg",
+    ], pal)
+
+
+def _paint_doom_torso(px, pal, include_overlay=True):
+    # Inner body (8x12x4) at (16, 16) — silver chestplate + emerald tunic + gold belt
+    _fill(px, 20, 16, 8, 4, pal["D"])  # shoulders/top
+    _fill(px, 28, 16, 8, 4, pal["g"])  # bottom
+
+    # Front chestplate & tunic (20, 20)
+    _draw_pattern(px, 20, 20, [
+        "DMMSSMMD",
+        "MSLLLLSM",
+        "MSSLLSSM",
+        "DMMSSMMD",
+        "ggDDDDgg",
+        "GGgHHgGG",
+        "GGHGGHGG",
+        "KBBYYBBK",
+        "KKYOOYKK",
+        "GGgYYgGG",
+        "GGHGGHGG",
+        "gGGGGGGg",
+    ], pal)
+    # Right side (16, 20)
+    _draw_pattern(px, 16, 20, [
+        "DMMS",
+        "MSLS",
+        "MMMD",
+        "DDMD",
+        "gGGg",
+        "GGGG",
+        "GHGG",
+        "KBBK",
+        "KBBK",
+        "GGGG",
+        "GGHG",
+        "gGGg",
+    ], pal)
+    # Left side (28, 20)
+    _draw_pattern(px, 28, 20, [
+        "SMMD",
+        "SLSM",
+        "DMMM",
+        "DMDD",
+        "gGGg",
+        "GGGG",
+        "GGHG",
+        "KBBK",
+        "KBBK",
+        "GGGG",
+        "GHGG",
+        "gGGg",
+    ], pal)
+    # Back plate / emerald cloak (32, 20) — flowing vertical folds
+    _draw_pattern(px, 32, 20, [
+        "gGHHHHGg",
+        "GGgHHgGG",
+        "GHgGGgHG",
+        "GHgGGgHG",
+        "GHgGGgHG",
+        "GGgHHgGG",
+        "GGgHHgGG",
+        "GHgGGgHG",
+        "GHgGGgHG",
+        "GHgGGgHG",
+        "GGgHHgGG",
+        "gGHHHHGg",
+    ], pal)
+
+    if not include_overlay:
+        return
+
+    # Outer jacket layer (8x12x4) at (16, 32) — cloak clasps, gold medallions & draped cape
+    _draw_pattern(px, 20, 36, [
+        "GG.SS.GG",
+        "GYO..OYG",
+        "G.Y..Y.G",
+        "........",
+        "........",
+        "........",
+        "........",
+        "..BYYB..",
+        "..YOOY..",
+        "...YY...",
+        "G......G",
+        "g......g",
+    ], pal)
+    # Back cloak outer layer (32, 36) — deep vertical folds
+    _draw_pattern(px, 32, 36, [
+        "gGHHHHGg",
+        "GGgHHgGG",
+        "GHgGGgHG",
+        "GHgGGgHG",
+        "GHgGGgHG",
+        "GGgHHgGG",
+        "GGgHHgGG",
+        "GHgGGgHG",
+        "GHgGGgHG",
+        "GHgGGgHG",
+        "GGgHHgGG",
+        "gGHHHHGg",
+    ], pal)
+
+
+def _paint_doom_arm(px, pal, x0, y0, outer_left=False):
+    # Arm (4x12x4) at (x0, y0)
+    # Top (shoulder cap)
+    _fill(px, x0 + 4, y0, 4, 4, pal["S"])
+    _fill(px, x0 + 5, y0 + 1, 2, 2, pal["L"])
+    # Bottom (gauntlet fist)
+    _fill(px, x0 + 8, y0, 4, 4, pal["D"])
+
+    # Four faces: brushed steel plates with subtle dark seam instead of heavy stripes
+    face = [
+        "MSLM",
+        "SLLS",
+        "MSSM",
+        "DDDD",
+        "DMMD",
+        "MSSM",
+        "MSSM",
+        "DMMD",
+        "SLLS",
+        "MSSM",
+        "DSSD",
+        "KDDK",
+    ]
+    for fx in (0, 4, 8, 12):
+        _draw_pattern(px, x0 + fx, y0 + 4, face, pal)
+    # Subtle emerald shoulder trim on upper face
+    if outer_left:
+        _draw_pattern(px, x0 + 8, y0 + 4, ["GHHG", "G..G"], pal)
+    else:
+        _draw_pattern(px, x0, y0 + 4, ["GHHG", "G..G"], pal)
+
+
+def _paint_doom_arm_overlay(px, pal, x0, y0):
+    # Flared pauldrons + gauntlet cuffs on sleeve layer (4x12x4)
+    _fill(px, x0 + 4, y0, 4, 4, pal["L"])
+    for fx in (0, 4, 8, 12):
+        _draw_pattern(px, x0 + fx, y0 + 4, [
+            "SLLS",
+            "GYYG",
+            "DMMD",
+            "....",
+            "....",
+            "....",
+            "....",
+            "SLLS",
+            "MSSM",
+            "D..D",
+            "....",
+            "....",
+        ], pal)
+
+
+def _paint_doom_leg(px, pal, x0, y0, is_leggings=False):
+    _fill(px, x0 + 4, y0, 4, 4, pal["g"] if is_leggings else pal["D"])
+    _fill(px, x0 + 8, y0, 4, 4, pal["K"])
+    if is_leggings:
+        rows = [
+            "GHGG",
+            "gGGG",
+            "GHHG",
+            "GGGG",
+            "gDDg",
+            "DMMD",
+            "DMMD",
+            "DMMD",
+            "....",
+            "....",
+            "....",
+            "....",
+        ]
+    else:
+        rows = [
+            "GHGG",
+            "gGGG",
+            "GHHG",
+            "DMMD",
+            "MSSM",
+            "SLLS",
+            "MSSM",
+            "DMMD",
+            "MSSM",
+            "SLLS",
+            "MLLM",
+            "KDDK",
+        ]
+    for fx in (0, 4, 8, 12):
+        _draw_pattern(px, x0 + fx, y0 + 4, rows, pal)
+
+
+def _paint_doom_leg_overlay(px, pal, x0, y0):
+    # Emerald tunic flap + silver knee guard + heavy armored boot cuff
+    for fx in (0, 4, 8, 12):
+        _draw_pattern(px, x0 + fx, y0 + 4, [
+            "GHGG",
+            "GGGG",
+            "gGGg",
+            "....",
+            "SLLS",
+            "MSSM",
+            "....",
+            "....",
+            "DMMD",
+            "SLLS",
+            "....",
+            "....",
+        ], pal)
+
+
+def generate_doom_textures():
+    for d in (EQUIP_HUMANOID_DIR, EQUIP_LEGGINGS_DIR, LEGACY_ARMOR_DIR, ENTITY_DIR):
+        d.mkdir(parents=True, exist_ok=True)
+
+    pal = {
+        "g": (14, 52, 28, 255),      # dark emerald shadow / outline
+        "G": (24, 102, 50, 255),     # Latverian emerald cloak
+        "H": (44, 146, 74, 255),     # emerald highlight fold
+        "K": (28, 32, 38, 255),      # dark iron undersuit / grille
+        "D": (76, 86, 98, 255),      # dark forged steel
+        "M": (122, 134, 148, 255),   # mid steel plate
+        "S": (172, 184, 198, 255),   # brushed silver armor
+        "L": (222, 232, 242, 255),   # specular chrome shine
+        "O": (18, 22, 26, 255),      # deep shadow slit
+        "E": (42, 226, 108, 255),    # eldritch emerald eye glow
+        "W": (164, 255, 196, 255),   # bright eye core
+        "Y": (224, 184, 62, 255),    # ornate Latverian gold
+        "B": (92, 58, 34, 255),      # dark leather belt
+    }
+
+    # 1. Layer 1 / humanoid armor (64x32 RGBA)
+    layer1 = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    px1 = layer1.load()
+    _paint_doom_head_and_hood(px1, pal)
+    _paint_doom_torso(px1, pal, include_overlay=False)
+    _paint_doom_arm(px1, pal, 40, 16, outer_left=False)
+    _paint_doom_leg(px1, pal, 0, 16, is_leggings=False)
+
+    layer1_paths = [
+        EQUIP_HUMANOID_DIR / "doom.png",
+        LEGACY_ARMOR_DIR / "doom_layer_1.png",
+    ]
+    for p in layer1_paths:
+        layer1.save(p)
+        print(f"Generated {p.relative_to(p.parents[6])} (64x32 RGBA)")
+
+    # 2. Layer 2 / humanoid leggings (64x32 RGBA)
+    layer2 = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    px2 = layer2.load()
+    _draw_pattern(px2, 20, 20, [
+        "........",
+        "........",
+        "........",
+        "........",
+        "........",
+        "........",
+        "........",
+        "GGBYYBGG",
+        "KKBYOBKK",
+        "GGgYYgGG",
+        "GGHGGHGG",
+        "gGGGGGGg",
+    ], pal)
+    _draw_pattern(px2, 32, 20, [
+        "........",
+        "........",
+        "........",
+        "........",
+        "........",
+        "........",
+        "........",
+        "GGgGGgGG",
+        "gGHHHHGg",
+        "GGgGGgGG",
+        "GHGGGGHG",
+        "gGGGGGGg",
+    ], pal)
+    _draw_pattern(px2, 16, 20, [
+        "....", "....", "....", "....", "....", "....", "....",
+        "GBBG", "KBBK", "GGGG", "GGHG", "gGGg",
+    ], pal)
+    _draw_pattern(px2, 28, 20, [
+        "....", "....", "....", "....", "....", "....", "....",
+        "GBBG", "KBBK", "GGGG", "GHGG", "gGGg",
+    ], pal)
+    _paint_doom_leg(px2, pal, 0, 16, is_leggings=True)
+
+    layer2_paths = [
+        EQUIP_LEGGINGS_DIR / "doom.png",
+        LEGACY_ARMOR_DIR / "doom_layer_2.png",
+    ]
+    for p in layer2_paths:
+        layer2.save(p)
+        print(f"Generated {p.relative_to(p.parents[6])} (64x32 RGBA)")
+
+    # 3. Full-body 64x64 player skin overlay (textures/entity/doom_skin.png)
+    skin = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    pxs = skin.load()
+    _paint_doom_head_and_hood(pxs, pal)
+    _paint_doom_torso(pxs, pal, include_overlay=True)
+    _paint_doom_arm(pxs, pal, 40, 16, outer_left=False)     # right arm
+    _paint_doom_arm(pxs, pal, 32, 48, outer_left=True)      # left arm
+    _paint_doom_arm_overlay(pxs, pal, 40, 32)               # right sleeve
+    _paint_doom_arm_overlay(pxs, pal, 48, 48)               # left sleeve
+    _paint_doom_leg(pxs, pal, 0, 16, is_leggings=False)     # right leg
+    _paint_doom_leg(pxs, pal, 16, 48, is_leggings=False)    # left leg
+    _paint_doom_leg_overlay(pxs, pal, 0, 32)                # right pants
+    _paint_doom_leg_overlay(pxs, pal, 0, 48)                # left pants
+
+    skin_path = ENTITY_DIR / "doom_skin.png"
+    skin.save(skin_path)
+    print(f"Generated {skin_path.relative_to(skin_path.parents[6])} (64x64 RGBA)")
+
 
 if __name__ == "__main__":
     generate_all()
+

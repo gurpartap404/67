@@ -1,6 +1,7 @@
 package com.example.doomsday.kit;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.item.ModItems;
 import com.example.doomsday.power.Ability;
 import com.example.doomsday.power.AbilitySlot;
 import com.example.doomsday.power.HeroKit;
@@ -16,12 +17,16 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -36,12 +41,13 @@ public class DoomKit implements HeroKit {
     private static final Identifier ARMOR_MOD_ID = DoomsdayHeroes.id("doom_armor");
     private static final Identifier KB_RES_MOD_ID = DoomsdayHeroes.id("doom_kb_res");
 
-    private final Map<UUID, Integer> shieldTicks = new HashMap<>();
+    private final Map<UUID, ShieldState> shields = new HashMap<>();
     private final Map<UUID, BarrageState> barrages = new HashMap<>();
 
     private final Ability primary = new ArcaneRepulsor();
     private final Ability secondary = new DoombotShield();
     private final Ability tertiary = new LatverianBarrage();
+    private final Ability quaternary = new DoomsdayCataclysm();
 
     @Override
     public Identifier id() { return ID; }
@@ -52,6 +58,7 @@ public class DoomKit implements HeroKit {
             case PRIMARY -> primary;
             case SECONDARY -> secondary;
             case TERTIARY -> tertiary;
+            case QUATERNARY -> quaternary;
         };
     }
 
@@ -59,11 +66,11 @@ public class DoomKit implements HeroKit {
     public void onEquip(ServerPlayer player) {
         AttributeInstance armor = player.getAttribute(Attributes.ARMOR);
         if (armor != null && !armor.hasModifier(ARMOR_MOD_ID)) {
-            armor.addTransientModifier(new AttributeModifier(ARMOR_MOD_ID, 8.0, AttributeModifier.Operation.ADD_VALUE));
+            armor.addTransientModifier(new AttributeModifier(ARMOR_MOD_ID, 16.0, AttributeModifier.Operation.ADD_VALUE));
         }
         AttributeInstance kbRes = player.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
         if (kbRes != null && !kbRes.hasModifier(KB_RES_MOD_ID)) {
-            kbRes.addTransientModifier(new AttributeModifier(KB_RES_MOD_ID, 0.5, AttributeModifier.Operation.ADD_VALUE));
+            kbRes.addTransientModifier(new AttributeModifier(KB_RES_MOD_ID, 1.0, AttributeModifier.Operation.ADD_VALUE));
         }
     }
 
@@ -75,14 +82,14 @@ public class DoomKit implements HeroKit {
         if (kbRes != null) kbRes.removeModifier(KB_RES_MOD_ID);
 
         UUID uuid = player.getUUID();
-        shieldTicks.remove(uuid);
+        shields.remove(uuid);
         barrages.remove(uuid);
     }
 
     @Override
     public boolean allowDamage(ServerPlayer player, DamageSource source, float amount) {
-        // Mild fire resistance: negate half of fire/burn hits
-        if (source.is(DamageTypeTags.IS_FIRE) && player.tickCount % 2 == 0) {
+        // Full Fire and Lava immunity
+        if (source.is(DamageTypeTags.IS_FIRE)) {
             return false;
         }
         return true;
@@ -90,50 +97,110 @@ public class DoomKit implements HeroKit {
 
     @Override
     public void afterDamage(ServerPlayer player, DamageSource source, float baseDamage, float damageTaken, boolean blocked) {
-        if (!shieldTicks.containsKey(player.getUUID())) return;
+        ShieldState shield = shields.get(player.getUUID());
+        if (shield == null) return;
         if (!(source.getEntity() instanceof LivingEntity attacker) || attacker == player || !attacker.isAlive()) return;
 
         ServerLevel level = player.level();
-        knockbackFrom(attacker, player.position(), 1.35, 0.42);
-        hurtMagicIgnoreInvuln(level, attacker, player, 4.0F);
+        knockbackFrom(attacker, player.position(), 1.75, 0.62);
+        hurtMagicIgnoreInvuln(level, attacker, player, 25.0F);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER,
                 attacker.getX(), attacker.getY() + 1.0, attacker.getZ(),
-                10, 0.4, 0.4, 0.4, 0.12);
+                18, 0.5, 0.5, 0.5, 0.16);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                 player.getX(), player.getY() + 1.0, player.getZ(),
-                8, 0.5, 0.5, 0.5, 0.1);
+                12, 0.6, 0.6, 0.6, 0.14);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 0.85F, 0.85F);
+                SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 0.95F, 0.85F);
     }
 
     @Override
     public void tick(ServerPlayer player) {
-        // Mild fire resistance: extinguish faster
-        int fireTicks = player.getRemainingFireTicks();
-        if (fireTicks > 0 && player.tickCount % 2 == 0) {
-            player.setRemainingFireTicks(Math.max(0, fireTicks - 2));
+        // Full Fire/Lava immunity: immediately extinguish
+        if (player.getRemainingFireTicks() > 0) {
+            player.setRemainingFireTicks(0);
+        }
+
+        // Strength I & Speed I while wearing the Latverian Mask
+        if (player.tickCount % 20 == 0 && player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.LATVERIAN_MASK)) {
+            player.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 60, 0, true, false, true));
+            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 60, 0, true, false, true));
         }
 
         UUID uuid = player.getUUID();
         ServerLevel level = player.level();
 
-        Integer shield = shieldTicks.get(uuid);
+        ShieldState shield = shields.get(uuid);
         if (shield != null) {
-            if (shield % 6 == 0) {
-                spawnGreenRing(level, player.position().add(0, 0.9, 0), 1.4, 10);
+            shield.remainingTicks--;
+            deflectProjectiles(player, level);
+
+            if (shield.remainingTicks % 6 == 0) {
+                spawnGreenRing(level, player.position().add(0, 0.9, 0), 1.85, 16);
             }
-            if (shield <= 1) shieldTicks.remove(uuid);
-            else shieldTicks.put(uuid, shield - 1);
+            if (shield.remainingTicks % 10 == 0) {
+                pulseShieldShock(player, level, 25.0F);
+            }
+            if (shield.remainingTicks <= 0) {
+                shields.remove(uuid);
+            }
         }
 
         BarrageState barrage = barrages.get(uuid);
         if (barrage != null) {
             barrage.ticks++;
-            if (barrage.ticks == 4) {
-                fireBarrageBlast(player, level, 0.0, barrage.power);
-            } else if (barrage.ticks >= 8) {
-                fireBarrageBlast(player, level, 10.0, barrage.power);
+            // Staggered 6-blast wide arc: -25 (0t), -15 (2t), -5 (4t), +5 (6t), +15 (8t), +25 (10t)
+            if (barrage.ticks == 2) {
+                fireBarrageBlast(player, level, -15.0, barrage.power);
+            } else if (barrage.ticks == 4) {
+                fireBarrageBlast(player, level, -5.0, barrage.power);
+            } else if (barrage.ticks == 6) {
+                fireBarrageBlast(player, level, 5.0, barrage.power);
+            } else if (barrage.ticks == 8) {
+                fireBarrageBlast(player, level, 15.0, barrage.power);
+            } else if (barrage.ticks >= 10) {
+                fireBarrageBlast(player, level, 25.0, barrage.power);
                 barrages.remove(uuid);
+            }
+        }
+    }
+
+    private static void pulseShieldShock(ServerPlayer player, ServerLevel level, float recoilDamage) {
+        Vec3 center = player.position();
+        boolean hitAny = false;
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
+                new AABB(center, center).inflate(4.2), e -> e != player && e.isAlive())) {
+            hurtMagicIgnoreInvuln(level, victim, player, recoilDamage);
+            knockbackFrom(victim, center, 1.6, 0.56);
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                    victim.getX(), victim.getY() + 1.0, victim.getZ(),
+                    10, 0.4, 0.4, 0.4, 0.12);
+            hitAny = true;
+        }
+        if (hitAny) {
+            level.playSound(null, center.x, center.y, center.z,
+                    SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.7F, 1.3F);
+        }
+    }
+
+    private static void deflectProjectiles(ServerPlayer player, ServerLevel level) {
+        Vec3 center = player.position().add(0, 1.0, 0);
+        for (Projectile proj : level.getEntitiesOfClass(Projectile.class,
+                new AABB(center, center).inflate(3.5), p -> p.isAlive() && p.getOwner() != player)) {
+            Vec3 toPlayer = center.subtract(proj.position());
+            Vec3 vel = proj.getDeltaMovement();
+            if (vel.lengthSqr() < 1.0E-4 || vel.dot(toPlayer) > 0) {
+                Vec3 away = toPlayer.lengthSqr() > 1.0E-4
+                        ? toPlayer.normalize().scale(-Math.max(1.3, vel.length() * 1.5))
+                        : player.getLookAngle().scale(1.6);
+                proj.setDeltaMovement(away);
+                proj.setOwner(player);
+                proj.hurtMarked = true;
+                level.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                        proj.getX(), proj.getY(), proj.getZ(),
+                        6, 0.2, 0.2, 0.2, 0.08);
+                level.playSound(null, proj.getX(), proj.getY(), proj.getZ(),
+                        SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 0.7F, 1.35F);
             }
         }
     }
@@ -141,31 +208,35 @@ public class DoomKit implements HeroKit {
     private static void fireBarrageBlast(ServerPlayer player, ServerLevel level, double yawOffsetDeg, float power) {
         Vec3 start = player.getEyePosition();
         Vec3 dir = rotateYaw(player.getLookAngle(), Math.toRadians(yawOffsetDeg)).normalize();
-        double range = 36.0;
+        double range = 52.0;
         Vec3 end = start.add(dir.scale(range));
 
-        EntityHitResult entity = ProjectileUtil.getEntityHitResult(player, start, end,
-                new AABB(start, end).inflate(1.0),
-                e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator(),
-                start.distanceToSqr(end));
-        Vec3 impact = entity != null ? entity.getEntity().position().add(0, 0.6, 0) : end;
+        BlockHitResult blockHit = level.clip(new ClipContext(
+                start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        Vec3 traceEnd = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation() : end;
 
-        spawnBeam(level, start.add(dir.scale(0.8)), impact, true);
-        level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 2, 0.4, 0.4, 0.4, 0.0);
-        level.sendParticles(ParticleTypes.FLAME, impact.x, impact.y, impact.z, 14, 0.7, 0.6, 0.7, 0.08);
-        level.sendParticles(ParticleTypes.WITCH, impact.x, impact.y, impact.z, 12, 0.6, 0.6, 0.6, 0.08);
+        EntityHitResult entity = ProjectileUtil.getEntityHitResult(player, start.add(dir.scale(0.6)), traceEnd,
+                new AABB(start, traceEnd).inflate(1.3),
+                e -> e != player && e instanceof LivingEntity && e.isAlive() && !e.isSpectator(),
+                start.distanceToSqr(traceEnd));
+        Vec3 impact = entity != null ? entity.getEntity().position().add(0, 0.6, 0) : traceEnd;
+
+        spawnBeam(level, start.add(dir.scale(0.9)), impact, true);
+        level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 3, 0.65, 0.5, 0.65, 0.0);
+        level.sendParticles(ParticleTypes.FLAME, impact.x, impact.y, impact.z, 22, 0.95, 0.75, 0.95, 0.12);
+        level.sendParticles(ParticleTypes.WITCH, impact.x, impact.y, impact.z, 18, 0.85, 0.7, 0.85, 0.12);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.65F, 1.25F);
+                SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.8F, 1.2F);
         level.playSound(null, impact.x, impact.y, impact.z,
-                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.6F, 1.3F);
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.75F, 1.2F);
 
-        float damage = 10.0F * power;
+        float damage = 40.0F * power;
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
-                new AABB(impact, impact).inflate(2.8), e -> e != player && e.isAlive())) {
+                new AABB(impact, impact).inflate(3.8), e -> e != player && e.isAlive())) {
             hurtMagicIgnoreInvuln(level, victim, player, damage);
-            victim.setRemainingFireTicks(Math.max(victim.getRemainingFireTicks(), 80)); // 4s ignite
-            victim.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, 1));
-            knockbackFrom(victim, impact, 0.75, 0.3);
+            victim.setRemainingFireTicks(Math.max(victim.getRemainingFireTicks(), 140)); // 7s ignite
+            victim.addEffect(new MobEffectInstance(MobEffects.WITHER, 140, 3)); // Wither IV
+            knockbackFrom(victim, impact, 1.25, 0.52);
         }
     }
 
@@ -177,17 +248,17 @@ public class DoomKit implements HeroKit {
 
     private static void spawnBeam(ServerLevel level, Vec3 from, Vec3 to, boolean barrage) {
         Vec3 diff = to.subtract(from);
-        double dist = Math.min(diff.length(), 42.0);
-        int steps = Math.max(4, (int) (dist * 1.6));
+        double dist = Math.min(diff.length(), 60.0);
+        int steps = Math.max(6, (int) (dist * 1.5));
         for (int i = 0; i <= steps; i++) {
             double t = (double) i / steps;
             double x = from.x + diff.x * t;
             double y = from.y + diff.y * t;
             double z = from.z + diff.z * t;
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 1, 0.04, 0.04, 0.04, 0.0);
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 1, 0.05, 0.05, 0.05, 0.0);
             if (i % 2 == 0) {
                 level.sendParticles(barrage ? ParticleTypes.FLAME : ParticleTypes.WITCH,
-                        x, y, z, 1, 0.03, 0.03, 0.03, 0.0);
+                        x, y, z, 1, 0.04, 0.04, 0.04, 0.0);
             }
         }
     }
@@ -221,6 +292,14 @@ public class DoomKit implements HeroKit {
         }
     }
 
+    private static final class ShieldState {
+        int remainingTicks;
+
+        ShieldState(int remainingTicks) {
+            this.remainingTicks = remainingTicks;
+        }
+    }
+
     private static final class BarrageState {
         int ticks;
         final float power;
@@ -230,77 +309,82 @@ public class DoomKit implements HeroKit {
         }
     }
 
-    /** R — Arcane Repulsor: green eldritch-tech bolt dealing magic + minor explosion AoE damage. */
+    /** R — Arcane Repulsor: huge 60-block green eldritch beam (55 direct + 35 AoE explosion damage, 20t CD). */
     private static class ArcaneRepulsor implements Ability {
-        private static final double RANGE = 40.0, EXPLOSION_RADIUS = 3.0;
+        private static final double RANGE = 60.0, EXPLOSION_RADIUS = 4.6;
 
         public Identifier id() { return DoomsdayHeroes.id("doom_repulsor"); }
-        public int cooldownTicks() { return 40; }
-        public int energyCost() { return 20; }
-        public int instabilityGain() { return 20; }
+        public int cooldownTicks() { return 20; }
+        public int energyCost() { return 18; }
+        public int instabilityGain() { return 16; }
 
         public boolean activate(ServerPlayer player, float power) {
             ServerLevel level = player.level();
-            Vec3 start = player.getEyePosition();
-            HitResult block = player.pick(RANGE, 1.0F, false);
-            Vec3 end = block.getType() == HitResult.Type.MISS
-                    ? start.add(player.getLookAngle().scale(RANGE)) : block.getLocation();
+            Vec3 eye = player.getEyePosition();
+            Vec3 look = player.getLookAngle().normalize();
+            Vec3 maxEnd = eye.add(look.scale(RANGE));
 
-            EntityHitResult entity = ProjectileUtil.getEntityHitResult(player, start, end,
-                    new AABB(start, end).inflate(1.0),
-                    e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator(),
-                    start.distanceToSqr(end));
-            Vec3 impact = entity != null ? entity.getEntity().position().add(0, 0.7, 0) : end;
+            BlockHitResult blockHit = level.clip(new ClipContext(
+                    eye, maxEnd, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+            Vec3 traceEnd = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation() : maxEnd;
 
-            spawnBeam(level, start.add(player.getLookAngle().scale(0.8)), impact, false);
-            level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 2, 0.3, 0.3, 0.3, 0.0);
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, impact.x, impact.y, impact.z, 18, 0.8, 0.7, 0.8, 0.12);
-            level.sendParticles(ParticleTypes.SMOKE, impact.x, impact.y, impact.z, 10, 0.5, 0.4, 0.5, 0.06);
+            EntityHitResult entity = ProjectileUtil.getEntityHitResult(
+                    player, eye.add(look.scale(0.6)), traceEnd,
+                    new AABB(eye, traceEnd).inflate(1.3),
+                    e -> e != player && e instanceof LivingEntity && e.isAlive() && !e.isSpectator(),
+                    eye.distanceToSqr(traceEnd));
+            Vec3 impact = entity != null ? entity.getEntity().position().add(0, 0.7, 0) : traceEnd;
+
+            spawnBeam(level, eye.add(look.scale(0.9)), impact, false);
+            level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 5, 0.65, 0.45, 0.65, 0.0);
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, impact.x, impact.y, impact.z, 34, 1.3, 1.0, 1.3, 0.18);
+            level.sendParticles(ParticleTypes.WITCH, impact.x, impact.y, impact.z, 22, 1.0, 0.85, 1.0, 0.14);
+            level.sendParticles(ParticleTypes.SMOKE, impact.x, impact.y, impact.z, 16, 0.7, 0.5, 0.7, 0.1);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.8F, 1.1F);
+                    SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.95F, 1.05F);
             level.playSound(null, impact.x, impact.y, impact.z,
-                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.65F, 1.25F);
+                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.9F, 1.1F);
 
-            LivingEntity direct = entity != null && entity.getEntity() instanceof LivingEntity le ? le : null;
+            LivingEntity direct = entity != null && entity.getEntity() instanceof LivingEntity le && le != player ? le : null;
             if (direct != null && direct.isAlive()) {
-                direct.hurtServer(level, level.damageSources().indirectMagic(player, player), 16.0F * power);
-                knockbackFrom(direct, start, 0.8, 0.28);
+                hurtMagicIgnoreInvuln(level, direct, player, 55.0F * power);
+                knockbackFrom(direct, eye, 1.55, 0.58);
             }
 
-            float splash = 10.0F * power;
+            float splash = 35.0F * power;
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
                     new AABB(impact, impact).inflate(EXPLOSION_RADIUS), e -> e != player && e != direct && e.isAlive())) {
-                victim.hurtServer(level, level.damageSources().indirectMagic(player, player), splash);
-                knockbackFrom(victim, impact, 0.75, 0.3);
+                hurtMagicIgnoreInvuln(level, victim, player, splash);
+                knockbackFrom(victim, impact, 1.4, 0.56);
             }
             return true;
         }
     }
 
-    /** G — Doombot Shield: Absorption + Resistance barrier that blasts nearby attackers back. */
+    /** G — Doombot Shield: 12s barrier granting Absorption VIII + Resistance IV, 25 recoil damage, & projectile deflection. */
     private class DoombotShield implements Ability {
         public Identifier id() { return DoomsdayHeroes.id("doom_shield"); }
-        public int cooldownTicks() { return 160; }
+        public int cooldownTicks() { return 180; }
         public int energyCost() { return 30; }
         public int instabilityGain() { return 15; }
 
         public boolean activate(ServerPlayer player, float power) {
             ServerLevel level = player.level();
-            shieldTicks.put(player.getUUID(), 120); // 6s reactive barrier
+            shields.put(player.getUUID(), new ShieldState(240)); // 12s reactive barrier
 
-            player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 120, 2)); // 12 absorption HP
-            player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 120, 1)); // 40% damage reduction
+            player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 240, 7)); // Absorption VIII
+            player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 240, 3)); // Resistance IV
 
             Vec3 center = player.position();
-            spawnGreenRing(level, center.add(0, 0.8, 0), 3.0, 22);
-            level.sendParticles(ParticleTypes.WITCH, center.x, center.y + 1.0, center.z, 18, 1.1, 0.7, 1.1, 0.12);
+            spawnGreenRing(level, center.add(0, 0.8, 0), 4.2, 30);
+            level.sendParticles(ParticleTypes.WITCH, center.x, center.y + 1.0, center.z, 28, 1.4, 0.9, 1.4, 0.16);
             level.playSound(null, center.x, center.y, center.z,
-                    SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.8F, 1.15F);
+                    SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.95F, 1.05F);
 
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
-                    new AABB(center, center).inflate(4.5), e -> e != player && e.isAlive())) {
-                hurtMagicIgnoreInvuln(level, victim, player, 6.0F * power);
-                knockbackFrom(victim, center, 1.45, 0.45);
+                    new AABB(center, center).inflate(5.5), e -> e != player && e.isAlive())) {
+                hurtMagicIgnoreInvuln(level, victim, player, 25.0F * power);
+                knockbackFrom(victim, center, 1.8, 0.65);
             }
 
             player.displayClientMessage(Component.translatable("message.doomsdayheroes.doom_shield_active"), true);
@@ -308,16 +392,56 @@ public class DoomKit implements HeroKit {
         }
     }
 
-    /** V — Latverian Barrage: 3 rapid spread energy blasts that ignite and Wither enemies. */
+    /** V — Latverian Barrage: 6 rapid spread energy blasts (40 dmg each, Wither IV, 7s fire). */
     private class LatverianBarrage implements Ability {
         public Identifier id() { return DoomsdayHeroes.id("doom_barrage"); }
-        public int cooldownTicks() { return 140; }
+        public int cooldownTicks() { return 120; }
         public int energyCost() { return 35; }
         public int instabilityGain() { return 25; }
 
         public boolean activate(ServerPlayer player, float power) {
-            fireBarrageBlast(player, player.level(), -10.0, power);
+            fireBarrageBlast(player, player.level(), -25.0, power);
             barrages.put(player.getUUID(), new BarrageState(power));
+            return true;
+        }
+    }
+
+    /** C — Doomsday Cataclysm: massive 12-block green arcane explosion dealing 90 magic damage + launch + fire/Wither IV. */
+    private static class DoomsdayCataclysm implements Ability {
+        private static final double RADIUS = 12.0;
+
+        public Identifier id() { return DoomsdayHeroes.id("doom_cataclysm"); }
+        public int cooldownTicks() { return 180; }
+        public int energyCost() { return 45; }
+        public int instabilityGain() { return 30; }
+
+        public boolean activate(ServerPlayer player, float power) {
+            ServerLevel level = player.level();
+            Vec3 center = player.position();
+
+            for (double r = 3.0; r <= RADIUS; r += 3.0) {
+                spawnGreenRing(level, center.add(0, 0.6, 0), r, (int) (r * 4.0));
+            }
+            level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 1.0, center.z, 12, 4.5, 1.5, 4.5, 0.0);
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.x, center.y + 1.2, center.z, 80, 5.5, 2.0, 5.5, 0.25);
+            level.sendParticles(ParticleTypes.FLAME, center.x, center.y + 0.8, center.z, 60, 5.0, 1.2, 5.0, 0.16);
+            level.sendParticles(ParticleTypes.WITCH, center.x, center.y + 1.2, center.z, 60, 5.0, 1.8, 5.0, 0.22);
+
+            level.playSound(null, center.x, center.y, center.z,
+                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.65F);
+            level.playSound(null, center.x, center.y, center.z,
+                    SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.9F, 0.9F);
+
+            float damage = 90.0F * power; // 90 base, 135 at 60+ instability
+            for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
+                    new AABB(center, center).inflate(RADIUS), e -> e != player && e.isAlive())) {
+                hurtMagicIgnoreInvuln(level, victim, player, damage);
+                victim.setRemainingFireTicks(Math.max(victim.getRemainingFireTicks(), 160)); // 8s ignite
+                victim.addEffect(new MobEffectInstance(MobEffects.WITHER, 160, 3)); // Wither IV
+                knockbackFrom(victim, center, 1.8, 1.15);
+            }
+
+            player.displayClientMessage(Component.translatable("message.doomsdayheroes.doom_cataclysm_active"), true);
             return true;
         }
     }

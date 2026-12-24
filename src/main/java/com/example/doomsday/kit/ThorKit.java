@@ -21,7 +21,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -41,6 +43,7 @@ public class ThorKit implements HeroKit {
     private final Ability primary = new BifrostLightning();
     private final Ability secondary = new ThunderLeap();
     private final Ability tertiary = new StormcallAura();
+    private final Ability quaternary = new GodBlast();
 
     @Override
     public Identifier id() { return ID; }
@@ -51,6 +54,7 @@ public class ThorKit implements HeroKit {
             case PRIMARY -> primary;
             case SECONDARY -> secondary;
             case TERTIARY -> tertiary;
+            case QUATERNARY -> quaternary;
         };
     }
 
@@ -90,7 +94,7 @@ public class ThorKit implements HeroKit {
             if (leap.ticks % 2 == 0) {
                 level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                         player.getX(), player.getY() + 0.8, player.getZ(),
-                        5, 0.3, 0.4, 0.3, 0.08);
+                        8, 0.35, 0.45, 0.35, 0.12);
             }
 
             boolean landed = (leap.leftGround && player.onGround()) || (leap.ticks >= 4 && player.onGround());
@@ -106,10 +110,8 @@ public class ThorKit implements HeroKit {
         StormState storm = storms.get(uuid);
         if (storm != null) {
             storm.remainingTicks--;
-            if (storm.remainingTicks % 5 == 0) {
-                spawnRing(level, player.position().add(0, 0.35, 0), 3.6, 16);
-            }
-            if (storm.remainingTicks % 10 == 0) {
+            if (storm.remainingTicks % 4 == 0) {
+                spawnRing(level, player.position().add(0, 0.35, 0), 4.6, 20);
                 strikeAuraBolt(player, level, storm.power);
             }
             if (storm.remainingTicks <= 0) {
@@ -121,53 +123,53 @@ public class ThorKit implements HeroKit {
     private static void detonateSlam(ServerPlayer player, ServerLevel level, float power) {
         Vec3 center = player.position();
         spawnVisualBolt(level, center);
-        level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.4, center.z, 3, 0.6, 0.2, 0.6, 0.0);
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y + 0.4, center.z, 38, 1.9, 0.4, 1.9, 0.22);
-        spawnRing(level, center.add(0, 0.25, 0), 4.2, 22);
+        level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.4, center.z, 5, 1.0, 0.3, 1.0, 0.0);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y + 0.4, center.z, 60, 2.6, 0.5, 2.6, 0.32);
+        spawnRing(level, center.add(0, 0.25, 0), 5.5, 30);
         level.playSound(null, center.x, center.y, center.z,
-                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.9F, 1.05F);
+                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.9F);
         level.playSound(null, center.x, center.y, center.z,
-                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.7F, 1.15F);
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.95F, 1.05F);
 
-        double radius = 4.5;
-        float damage = 17.0F * power; // 17 base (16-18 range), 25.5 at 60+ instability
+        double radius = 5.5;
+        float damage = 45.0F * power; // 45 base, 67.5 at 60+ instability
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(center, center).inflate(radius), e -> e != player && e.isAlive())) {
-            hurtMagic(level, victim, player, damage, false);
-            knockbackFrom(victim, center, 1.15, 0.52);
+            hurtMagic(level, victim, player, damage, true);
+            knockbackFrom(victim, center, 1.5, 1.15);
         }
     }
 
     private static void strikeAuraBolt(ServerPlayer player, ServerLevel level, float power) {
         Vec3 origin = player.position();
         List<LivingEntity> nearby = level.getEntitiesOfClass(LivingEntity.class,
-                new AABB(origin, origin).inflate(7.5), e -> e != player && e.isAlive());
+                new AABB(origin, origin).inflate(10.0), e -> e != player && e.isAlive());
 
         Vec3 strikePos;
-        if (!nearby.isEmpty() && level.random.nextFloat() < 0.7F) {
+        if (!nearby.isEmpty() && level.random.nextFloat() < 0.8F) {
             LivingEntity target = nearby.get(level.random.nextInt(nearby.size()));
             strikePos = target.position();
         } else {
             double angle = level.random.nextDouble() * Math.PI * 2.0;
-            double dist = 2.6 + level.random.nextDouble() * 3.0;
+            double dist = 2.8 + level.random.nextDouble() * 4.5;
             strikePos = new Vec3(origin.x + Math.cos(angle) * dist, origin.y, origin.z + Math.sin(angle) * dist);
         }
 
         LightningBolt bolt = spawnVisualBolt(level, strikePos);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                 strikePos.x, strikePos.y + 0.5, strikePos.z,
-                16, 0.6, 0.8, 0.6, 0.16);
+                22, 0.85, 0.95, 0.85, 0.24);
         level.playSound(null, strikePos.x, strikePos.y, strikePos.z,
-                SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.65F, 0.95F + level.random.nextFloat() * 0.25F);
+                SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.75F, 0.95F + level.random.nextFloat() * 0.25F);
 
-        float damage = 14.0F * power;
+        float damage = 35.0F * power; // 35 base, 52.5 at 60+ instability
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
-                new AABB(strikePos, strikePos).inflate(2.6), e -> e != player && e.isAlive())) {
+                new AABB(strikePos, strikePos).inflate(3.2), e -> e != player && e.isAlive())) {
             int savedInvuln = victim.invulnerableTime;
             victim.invulnerableTime = 0;
             victim.hurtServer(level, level.damageSources().indirectMagic(bolt != null ? bolt : player, player), damage);
             victim.invulnerableTime = Math.max(savedInvuln, victim.invulnerableTime);
-            knockbackFrom(victim, strikePos, 0.55, 0.25);
+            knockbackFrom(victim, strikePos, 0.85, 0.45);
         }
     }
 
@@ -210,6 +212,36 @@ public class ThorKit implements HeroKit {
         }
     }
 
+    private static Vec3 raycastTarget(ServerPlayer player, ServerLevel level, double range) {
+        Vec3 eyePos = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 maxEnd = eyePos.add(look.scale(range));
+
+        BlockHitResult blockHit = level.clip(new ClipContext(
+                eyePos, maxEnd, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        Vec3 traceEnd = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation() : maxEnd;
+
+        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
+                player,
+                eyePos.add(look.scale(0.6)),
+                traceEnd,
+                new AABB(eyePos, traceEnd).inflate(1.4),
+                e -> e != player && e instanceof LivingEntity && e.isAlive() && !e.isSpectator(),
+                eyePos.distanceToSqr(traceEnd));
+
+        if (entityHit != null && entityHit.getEntity() != player) {
+            return entityHit.getEntity().position();
+        }
+        if (blockHit.getType() != HitResult.Type.MISS) {
+            return blockHit.getLocation();
+        }
+        Vec3 airPoint = eyePos.add(look.scale(32.0));
+        BlockHitResult groundHit = level.clip(new ClipContext(
+                airPoint, airPoint.subtract(0, 128.0, 0),
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        return groundHit.getType() != HitResult.Type.MISS ? groundHit.getLocation() : airPoint;
+    }
+
     private static final class LeapState {
         int ticks;
         boolean leftGround;
@@ -230,56 +262,53 @@ public class ThorKit implements HeroKit {
         }
     }
 
-    /** R — Bifrost Lightning: 22 base damage (33 at 60+ instability), knockback, Haste + Strength. */
+    /** R — Bifrost Lightning: 50 base damage (75 at 60+ instability), big AoE knockback, Haste II + Strength II. */
     private static class BifrostLightning implements Ability {
-        private static final double RANGE = 48.0, RADIUS = 3.5;
+        private static final double RANGE = 64.0, RADIUS = 5.5;
 
         public Identifier id() { return DoomsdayHeroes.id("thor_lightning"); }
-        public int cooldownTicks() { return 55; }
-        public int energyCost() { return 25; }
-        public int instabilityGain() { return 28; }
+        public int cooldownTicks() { return 40; }
+        public int energyCost() { return 20; }
+        public int instabilityGain() { return 24; }
 
         public boolean activate(ServerPlayer player, float power) {
             ServerLevel level = player.level();
-            Vec3 start = player.getEyePosition();
-            HitResult block = player.pick(RANGE, 1.0F, false);
-            Vec3 end = block.getType() == HitResult.Type.MISS
-                    ? start.add(player.getLookAngle().scale(RANGE)) : block.getLocation();
-
-            EntityHitResult entity = ProjectileUtil.getEntityHitResult(player, start, end,
-                    new AABB(start, end).inflate(1.2),
-                    e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator(),
-                    start.distanceToSqr(end));
-            if (entity == null && block.getType() == HitResult.Type.MISS) return false;
-            Vec3 target = entity != null ? entity.getEntity().position() : block.getLocation();
+            Vec3 target = raycastTarget(player, level, RANGE);
 
             LightningBolt bolt = spawnVisualBolt(level, target);
             if (bolt == null) return false;
 
+            level.sendParticles(ParticleTypes.EXPLOSION, target.x, target.y + 0.6, target.z, 4, 0.9, 0.4, 0.9, 0.0);
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                     target.x, target.y + 0.8, target.z,
-                    28, 1.2, 1.0, 1.2, 0.22);
+                    55, 2.2, 1.3, 2.2, 0.32);
+            spawnRing(level, target.add(0, 0.3, 0), RADIUS, 30);
             level.playSound(null, target.x, target.y, target.z,
-                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.9F, 0.95F);
+                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.85F);
+            level.playSound(null, target.x, target.y, target.z,
+                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.85F, 1.1F);
 
-            float damage = 22.0F * power; // 22 base, 33 at 60+ instability
+            float damage = 50.0F * power; // 50 base, 75 at 60+ instability
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
                     new AABB(target, target).inflate(RADIUS), e -> e != player && e.isAlive())) {
+                int savedInvuln = victim.invulnerableTime;
+                victim.invulnerableTime = 0;
                 victim.hurtServer(level, level.damageSources().indirectMagic(bolt, player), damage);
-                knockbackFrom(victim, target, 0.95, 0.42);
+                victim.invulnerableTime = Math.max(savedInvuln, victim.invulnerableTime);
+                knockbackFrom(victim, target, 1.55, 0.72);
             }
 
-            player.addEffect(new MobEffectInstance(MobEffects.HASTE, 120, 1));
-            player.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 120, 0));
+            player.addEffect(new MobEffectInstance(MobEffects.HASTE, 160, 1));
+            player.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 160, 1));
             return true;
         }
     }
 
-    /** G — Thunder Leap / Slam: launch forward and detonate on landing for 17 AoE damage + knockback. */
+    /** G — Thunder Leap / Slam: launch forward and detonate on landing for 45 AoE damage + sky-high launch. */
     private class ThunderLeap implements Ability {
         public Identifier id() { return DoomsdayHeroes.id("thor_leap"); }
-        public int cooldownTicks() { return 70; }
-        public int energyCost() { return 25; }
+        public int cooldownTicks() { return 55; }
+        public int energyCost() { return 20; }
         public int instabilityGain() { return 18; }
 
         public boolean activate(ServerPlayer player, float power) {
@@ -287,18 +316,18 @@ public class ThorKit implements HeroKit {
             Vec3 flat = new Vec3(look.x, 0, look.z);
             Vec3 forward = flat.lengthSqr() > 1.0E-4 ? flat.normalize() : Vec3.ZERO;
 
-            double vy = Math.max(0.58, look.y * 0.7 + 0.48);
-            player.setDeltaMovement(forward.x * 1.45, vy, forward.z * 1.45);
+            double vy = Math.max(0.68, look.y * 0.8 + 0.56);
+            player.setDeltaMovement(forward.x * 1.65, vy, forward.z * 1.65);
             player.hurtMarked = true;
             player.connection.send(new ClientboundSetEntityMotionPacket(player));
-            player.fallDistance = 0.0F;
+            player.resetFallDistance();
 
             ServerLevel level = player.level();
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                     player.getX(), player.getY() + 0.5, player.getZ(),
-                    18, 0.5, 0.5, 0.5, 0.18);
+                    26, 0.6, 0.6, 0.6, 0.25);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.65F, 1.45F);
+                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.85F, 1.35F);
 
             leaps.put(player.getUUID(), new LeapState(power));
             fallGraceTicks.put(player.getUUID(), 60);
@@ -306,23 +335,79 @@ public class ThorKit implements HeroKit {
         }
     }
 
-    /** V — Stormcall Aura: ring of rapid lightning strikes for 5s (14 dmg each) + Speed & Resistance. */
+    /** V — Stormcall Aura: strikes every 4t for 35 damage per bolt over 8s (160t). */
     private class StormcallAura implements Ability {
         public Identifier id() { return DoomsdayHeroes.id("thor_stormcall"); }
-        public int cooldownTicks() { return 200; }
-        public int energyCost() { return 40; }
+        public int cooldownTicks() { return 180; }
+        public int energyCost() { return 35; }
         public int instabilityGain() { return 25; }
 
         public boolean activate(ServerPlayer player, float power) {
-            storms.put(player.getUUID(), new StormState(100, power));
-            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 100, 1));
-            player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 100, 0));
+            storms.put(player.getUUID(), new StormState(160, power));
+            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 160, 1));
+            player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 160, 1));
 
             ServerLevel level = player.level();
-            spawnRing(level, player.position().add(0, 0.4, 0), 3.6, 20);
+            spawnRing(level, player.position().add(0, 0.4, 0), 4.6, 28);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.85F, 0.8F);
+                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.8F);
             player.displayClientMessage(Component.translatable("message.doomsdayheroes.stormcall_active"), true);
+            return true;
+        }
+    }
+
+    /** C — God-Blast: massive forward lightning beam/shockwave dealing 80 damage (120 at high instability) in a line. */
+    private static class GodBlast implements Ability {
+        private static final double LENGTH = 48.0;
+        private static final double HALF_WIDTH = 3.5;
+
+        public Identifier id() { return DoomsdayHeroes.id("thor_godblast"); }
+        public int cooldownTicks() { return 160; }
+        public int energyCost() { return 45; }
+        public int instabilityGain() { return 30; }
+
+        public boolean activate(ServerPlayer player, float power) {
+            ServerLevel level = player.level();
+            Vec3 eye = player.getEyePosition();
+            Vec3 dir = player.getLookAngle().normalize();
+            Vec3 start = eye.add(dir.scale(1.6));
+            Vec3 end = start.add(dir.scale(LENGTH));
+
+            for (int i = 0; i <= 48; i++) {
+                Vec3 p = start.add(dir.scale(i));
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 8, 0.75, 0.75, 0.75, 0.16);
+                if (i % 4 == 0) {
+                    level.sendParticles(ParticleTypes.EXPLOSION, p.x, p.y, p.z, 2, 0.5, 0.5, 0.5, 0.0);
+                }
+                if (i % 8 == 0) {
+                    spawnVisualBolt(level, p);
+                }
+            }
+
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.0F, 0.65F);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 0.85F);
+
+            float damage = 80.0F * power; // 80 base, 120 at 60+ instability
+            AABB corridor = new AABB(start, end).inflate(HALF_WIDTH);
+            for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
+                    corridor, e -> e != player && e.isAlive())) {
+                Vec3 toVictim = victim.getBoundingBox().getCenter().subtract(start);
+                double proj = toVictim.dot(dir);
+                if (proj < 0 || proj > LENGTH) continue;
+                Vec3 closest = start.add(dir.scale(proj));
+                if (victim.getBoundingBox().getCenter().distanceToSqr(closest) > HALF_WIDTH * HALF_WIDTH) continue;
+
+                hurtMagic(level, victim, player, damage, true);
+                victim.setDeltaMovement(dir.x * 1.9, Math.max(victim.getDeltaMovement().y, 0.85), dir.z * 1.9);
+                victim.hurtMarked = true;
+                if (victim instanceof ServerPlayer sp) {
+                    sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                }
+            }
+
+            player.displayClientMessage(Component.translatable("message.doomsdayheroes.godblast_active"), true);
             return true;
         }
     }

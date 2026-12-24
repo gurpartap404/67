@@ -28,7 +28,8 @@ final class PowerHud {
         int cursor = x;
         cursor = drawSlot(g, mc, cursor, slotY, "R", s.primaryCooldown());
         cursor = drawSlot(g, mc, cursor + 8, slotY, "G", s.secondaryCooldown());
-        drawSlot(g, mc, cursor + 8, slotY, "V", s.tertiaryCooldown());
+        cursor = drawSlot(g, mc, cursor + 8, slotY, "V", s.tertiaryCooldown());
+        drawSlot(g, mc, cursor + 8, slotY, "C", s.quaternaryCooldown());
     }
 
     private static int drawSlot(GuiGraphics g, Minecraft mc, int x, int y, String key, int ticks) {

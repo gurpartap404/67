@@ -1,6 +1,9 @@
 package com.example.doomsday.power;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.item.ModItems;
+import com.example.doomsday.kit.DoomKit;
+import com.example.doomsday.kit.ThorKit;
 import com.example.doomsday.network.SyncPowerS2C;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -9,6 +12,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -17,10 +21,15 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class PowerManager {
@@ -31,6 +40,7 @@ public final class PowerManager {
             b -> b.persistent(PowerData.CODEC).copyOnDeath().initializer(PowerData::new));
 
     private static final Map<UUID, SyncPowerS2C> LAST_SENT = new HashMap<>();
+    private static final Set<UUID> FLIGHT_GRANTED = new HashSet<>();
 
     public static PowerData data(ServerPlayer player) {
         return player.getAttachedOrCreate(DATA);
@@ -41,14 +51,18 @@ public final class PowerManager {
                 server.getPlayerList().getPlayers().forEach(PowerManager::tick));
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            LAST_SENT.remove(handler.getPlayer().getUUID());
-            HeroKit kit = KitRegistry.get(data(handler.getPlayer()).active);
-            if (kit != null) kit.onEquip(handler.getPlayer());
+            ServerPlayer player = handler.getPlayer();
+            LAST_SENT.remove(player.getUUID());
+            HeroKit kit = KitRegistry.get(data(player).active);
+            if (kit != null) kit.onEquip(player);
+            syncFlightFor(player, true);
+            syncDoomArmor(player);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             ServerPlayer player = handler.getPlayer();
             HeroKit kit = KitRegistry.get(data(player).active);
             if (kit != null) kit.onRemove(player);
+            disableFlight(player);
             LAST_SENT.remove(player.getUUID());
         });
 
@@ -56,6 +70,7 @@ public final class PowerManager {
             PowerData d = data(newPlayer);
             HeroKit kit = KitRegistry.get(d.active);
             if (kit != null) kit.onRemove(oldPlayer);
+            disableFlight(oldPlayer);
             if (!alive) { // a real death, not returning from the End
                 d.energy = PowerData.MAX;
                 d.instability = 0;
@@ -63,6 +78,8 @@ public final class PowerManager {
             }
             LAST_SENT.remove(newPlayer.getUUID());
             if (kit != null) kit.onEquip(newPlayer);
+            syncFlightFor(newPlayer, true);
+            syncDoomArmor(newPlayer);
         });
 
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
@@ -96,7 +113,101 @@ public final class PowerManager {
         d.active = id;
         HeroKit next = KitRegistry.get(id);
         if (next != null) next.onEquip(player);
+        syncDoomArmor(player);
+        syncFlightFor(player, true);
         syncNow(player, d);
+    }
+
+    public static boolean shouldGrantFlight(ServerPlayer player) {
+        if (!player.isAlive()) return false;
+        Identifier active = data(player).active;
+        if (ThorKit.ID.equals(active) || DoomKit.ID.equals(active)) return true;
+        if (isWearingDoomArmor(player)) return true;
+        return player.getMainHandItem().is(ModItems.STORMBREAKER_SHARD)
+                || player.getOffhandItem().is(ModItems.STORMBREAKER_SHARD);
+    }
+
+    public static boolean isWearingDoomArmor(ServerPlayer player) {
+        ItemStack head = player.getItemBySlot(EquipmentSlot.HEAD);
+        if (head.is(ModItems.LATVERIAN_MASK) && !isSummonedDoomPiece(head)) return true;
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        ItemStack legs = player.getItemBySlot(EquipmentSlot.LEGS);
+        ItemStack feet = player.getItemBySlot(EquipmentSlot.FEET);
+        return (chest.is(ModItems.DOOM_CHESTPLATE) && !isSummonedDoomPiece(chest))
+                || (legs.is(ModItems.DOOM_LEGGINGS) && !isSummonedDoomPiece(legs))
+                || (feet.is(ModItems.DOOM_BOOTS) && !isSummonedDoomPiece(feet));
+    }
+
+    private static boolean isSummonedDoomPiece(ItemStack stack) {
+        return !stack.isEmpty() && Boolean.TRUE.equals(stack.get(ModItems.DOOM_SUMMONED));
+    }
+
+    public static void syncDoomArmor(ServerPlayer player) {
+        if (!player.isAlive()) return;
+        boolean doomActive = DoomKit.ID.equals(data(player).active);
+        boolean wearingRealMask = player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.LATVERIAN_MASK)
+                && !isSummonedDoomPiece(player.getItemBySlot(EquipmentSlot.HEAD));
+        boolean wantFullSuit = doomActive || wearingRealMask;
+
+        if (wantFullSuit) {
+            ensureSummonedSlot(player, EquipmentSlot.HEAD, ModItems.LATVERIAN_MASK);
+            ensureSummonedSlot(player, EquipmentSlot.CHEST, ModItems.DOOM_CHESTPLATE);
+            ensureSummonedSlot(player, EquipmentSlot.LEGS, ModItems.DOOM_LEGGINGS);
+            ensureSummonedSlot(player, EquipmentSlot.FEET, ModItems.DOOM_BOOTS);
+        } else {
+            clearSummonedSlot(player, EquipmentSlot.HEAD);
+            clearSummonedSlot(player, EquipmentSlot.CHEST);
+            clearSummonedSlot(player, EquipmentSlot.LEGS);
+            clearSummonedSlot(player, EquipmentSlot.FEET);
+        }
+    }
+
+    private static void ensureSummonedSlot(ServerPlayer player, EquipmentSlot slot, Item item) {
+        ItemStack current = player.getItemBySlot(slot);
+        if (current.isEmpty()) {
+            ItemStack summoned = new ItemStack(item);
+            summoned.set(ModItems.DOOM_SUMMONED, Boolean.TRUE);
+            player.setItemSlot(slot, summoned);
+        }
+    }
+
+    private static void clearSummonedSlot(ServerPlayer player, EquipmentSlot slot) {
+        if (isSummonedDoomPiece(player.getItemBySlot(slot))) {
+            player.setItemSlot(slot, ItemStack.EMPTY);
+        }
+    }
+
+    public static void syncFlightFor(ServerPlayer player) {
+        syncFlightFor(player, false);
+    }
+
+    public static void syncFlightFor(ServerPlayer player, boolean forceSendPacket) {
+        UUID uuid = player.getUUID();
+        if (player.isCreative() || player.isSpectator()) {
+            FLIGHT_GRANTED.remove(uuid);
+            return;
+        }
+        if (shouldGrantFlight(player)) {
+            boolean wasMayfly = player.getAbilities().mayfly;
+            player.getAbilities().mayfly = true;
+            FLIGHT_GRANTED.add(uuid);
+            // Force periodic re-sync every 20 ticks (1s) so client never drifts out of sync
+            if (!wasMayfly || forceSendPacket || player.tickCount % 20 == 0) {
+                player.onUpdateAbilities();
+            }
+        } else {
+            disableFlight(player);
+        }
+    }
+
+    public static void disableFlight(ServerPlayer player) {
+        if (!FLIGHT_GRANTED.remove(player.getUUID())) return;
+        if (player.isCreative() || player.isSpectator()) return;
+        if (player.getAbilities().mayfly || player.getAbilities().flying) {
+            player.getAbilities().mayfly = false;
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+        }
     }
 
     public static void use(ServerPlayer player, AbilitySlot slot) {
@@ -145,8 +256,35 @@ public final class PowerManager {
         HeroKit kit = KitRegistry.get(d.active);
         if (kit != null) kit.tick(player);
 
+        syncDoomArmor(player);
+        syncFlightFor(player, false);
+        if (player.getAbilities().flying && player.tickCount % 2 == 0) {
+            spawnFlightParticles(player, d.active);
+        }
+
         if (player.tickCount % 2 == 0) {
             syncNow(player, d);
+        }
+    }
+
+    private static void spawnFlightParticles(ServerPlayer player, Identifier active) {
+        boolean doomVisual = DoomKit.ID.equals(active) || isWearingDoomArmor(player);
+        boolean thorVisual = ThorKit.ID.equals(active)
+                || player.getMainHandItem().is(ModItems.STORMBREAKER_SHARD)
+                || player.getOffhandItem().is(ModItems.STORMBREAKER_SHARD);
+        if (!doomVisual && !thorVisual) return;
+
+        ServerLevel level = player.level();
+        double x = player.getX();
+        double y = player.getY() + 0.1;
+        double z = player.getZ();
+        if (doomVisual) {
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 2, 0.25, 0.08, 0.25, 0.02);
+            if (player.tickCount % 4 == 0) {
+                level.sendParticles(ParticleTypes.WITCH, x, y, z, 1, 0.18, 0.08, 0.18, 0.02);
+            }
+        } else {
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 3, 0.28, 0.1, 0.28, 0.06);
         }
     }
 
