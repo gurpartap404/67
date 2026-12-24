@@ -1,15 +1,40 @@
 {
   "item.doomsdayheroes.stormbreaker_shard": "Stormbreaker Shard",
+  "item.doomsdayheroes.latverian_mask": "Latverian Mask",
+  "item.doomsdayheroes.elastic_serum": "Elastic Serum",
+  "item.doomsdayheroes.solar_flare": "Solar Flare",
+  "item.doomsdayheroes.psionic_core": "Psionic Core",
+  "item.doomsdayheroes.cosmic_stone": "Cosmic Stone",
+  "item.doomsdayheroes.nanotech_node": "Nanotech Node",
+  "item.doomsdayheroes.super_soldier_serum": "Super Soldier Serum",
+
   "kit.doomsdayheroes.thor": "Thor",
+  "kit.doomsdayheroes.doom": "Doctor Doom",
+
+  "ability.doomsdayheroes.thor_lightning": "Bifrost Lightning",
+  "ability.doomsdayheroes.thor_leap": "Thunder Leap",
+  "ability.doomsdayheroes.thor_stormcall": "Stormcall Aura",
+  "ability.doomsdayheroes.doom_repulsor": "Arcane Repulsor",
+  "ability.doomsdayheroes.doom_shield": "Doombot Shield",
+  "ability.doomsdayheroes.doom_barrage": "Latverian Barrage",
+
   "key.category.doomsdayheroes.powers": "Doomsday Heroes",
-  "key.doomsdayheroes.primary": "Primary Ability",
-  "key.doomsdayheroes.secondary": "Secondary Ability",
-  "key.doomsdayheroes.menu": "Power Menu",
+  "key.doomsdayheroes.primary": "Primary Ability (R)",
+  "key.doomsdayheroes.secondary": "Secondary Ability (G)",
+  "key.doomsdayheroes.tertiary": "Tertiary Ability (V)",
+  "key.doomsdayheroes.menu": "Power Menu (K)",
+
   "screen.doomsdayheroes.powers": "Powers",
   "screen.doomsdayheroes.off": "Powers Off",
+  "screen.doomsdayheroes.controls": "R: Primary  |  G: Secondary  |  V: Tertiary",
+
   "message.doomsdayheroes.no_kit": "You have no active power",
   "message.doomsdayheroes.empty_slot": "No ability in this slot",
   "message.doomsdayheroes.cooldown": "Still cooling down",
   "message.doomsdayheroes.no_energy": "Not enough energy",
-  "message.doomsdayheroes.backlash": "INSTABILITY BACKLASH!"
+  "message.doomsdayheroes.backlash": "INSTABILITY BACKLASH!",
+  "message.doomsdayheroes.unlocked": "Power unlocked: %s",
+  "message.doomsdayheroes.equipped": "Active power: %s",
+  "message.doomsdayheroes.stormcall_active": "STORMCALL AURA!",
+  "message.doomsdayheroes.doom_shield_active": "DOOMBOT SHIELD!"
 }

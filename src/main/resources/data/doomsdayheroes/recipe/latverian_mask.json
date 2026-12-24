@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IEI",
+    "IDI",
+    " E "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "E": "minecraft:emerald",
+    "D": "minecraft:diamond"
+  },
+  "result": {
+    "id": "doomsdayheroes:latverian_mask",
+    "count": 1
+  }
+}

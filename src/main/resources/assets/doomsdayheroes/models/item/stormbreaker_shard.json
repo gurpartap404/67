@@ -1,1 +1,6 @@
-{"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/prismarine_shard"}}
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "doomsdayheroes:item/stormbreaker_shard"
+  }
+}

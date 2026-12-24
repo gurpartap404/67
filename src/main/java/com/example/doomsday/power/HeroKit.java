@@ -14,4 +14,5 @@ public interface HeroKit {
     default void onRemove(ServerPlayer player) {}
     default void tick(ServerPlayer player) {}
     default boolean allowDamage(ServerPlayer player, DamageSource source, float amount) { return true; }
+    default void afterDamage(ServerPlayer player, DamageSource source, float baseDamage, float damageTaken, boolean blocked) {}
 }

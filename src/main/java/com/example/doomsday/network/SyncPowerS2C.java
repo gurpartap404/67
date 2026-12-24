@@ -10,7 +10,8 @@ import net.minecraft.resources.Identifier;
 import java.util.*;
 
 public record SyncPowerS2C(Optional<Identifier> active, List<Identifier> unlocked, int energy,
-                           int instability, int primaryCooldown, int secondaryCooldown)
+                           int instability, int primaryCooldown, int secondaryCooldown,
+                           int tertiaryCooldown)
         implements CustomPacketPayload {
     public static final Type<SyncPowerS2C> TYPE = new Type<>(DoomsdayHeroes.id("sync_power"));
     public static final StreamCodec<RegistryFriendlyByteBuf, SyncPowerS2C> CODEC =
@@ -18,8 +19,14 @@ public record SyncPowerS2C(Optional<Identifier> active, List<Identifier> unlocke
 
     public static SyncPowerS2C of(PowerData d) {
         HeroKit kit = KitRegistry.get(d.active);
-        return new SyncPowerS2C(Optional.ofNullable(d.active), List.copyOf(d.unlocked), d.energy,
-                d.instability, cooldown(d, kit, AbilitySlot.PRIMARY), cooldown(d, kit, AbilitySlot.SECONDARY));
+        return new SyncPowerS2C(
+                Optional.ofNullable(d.active),
+                List.copyOf(d.unlocked),
+                d.energy,
+                d.instability,
+                cooldown(d, kit, AbilitySlot.PRIMARY),
+                cooldown(d, kit, AbilitySlot.SECONDARY),
+                cooldown(d, kit, AbilitySlot.TERTIARY));
     }
 
     private static int cooldown(PowerData d, HeroKit kit, AbilitySlot slot) {
@@ -36,6 +43,7 @@ public record SyncPowerS2C(Optional<Identifier> active, List<Identifier> unlocke
         buf.writeVarInt(instability);
         buf.writeVarInt(primaryCooldown);
         buf.writeVarInt(secondaryCooldown);
+        buf.writeVarInt(tertiaryCooldown);
     }
 
     private static SyncPowerS2C read(RegistryFriendlyByteBuf buf) {
@@ -44,8 +52,14 @@ public record SyncPowerS2C(Optional<Identifier> active, List<Identifier> unlocke
         int size = buf.readVarInt();
         List<Identifier> unlocked = new ArrayList<>();
         for (int i = 0; i < size; i++) unlocked.add(Identifier.STREAM_CODEC.decode(buf));
-        return new SyncPowerS2C(active, unlocked, buf.readVarInt(), buf.readVarInt(),
-                buf.readVarInt(), buf.readVarInt());
+        return new SyncPowerS2C(
+                active,
+                unlocked,
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt());
     }
 
     @Override

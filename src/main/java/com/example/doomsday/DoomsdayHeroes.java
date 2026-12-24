@@ -1,6 +1,7 @@
 package com.example.doomsday;
 
 import com.example.doomsday.item.ModItems;
+import com.example.doomsday.kit.DoomKit;
 import com.example.doomsday.kit.ThorKit;
 import com.example.doomsday.network.ModNetworking;
 import com.example.doomsday.power.KitRegistry;
@@ -17,7 +18,8 @@ public class DoomsdayHeroes implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        KitRegistry.register(new ThorKit()); // add future kits here
+        KitRegistry.register(new ThorKit());
+        KitRegistry.register(new DoomKit());
         ModItems.register();
         ModNetworking.register();
         PowerManager.register();

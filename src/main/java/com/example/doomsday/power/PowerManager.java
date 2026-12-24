@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -23,7 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class PowerManager {
-    private static final int HIGH_INSTABILITY = 60;
+    public static final int HIGH_INSTABILITY = 60;
 
     private static final AttachmentType<PowerData> DATA = AttachmentRegistry.create(
             DoomsdayHeroes.id("power"),
@@ -44,17 +45,23 @@ public final class PowerManager {
             HeroKit kit = KitRegistry.get(data(handler.getPlayer()).active);
             if (kit != null) kit.onEquip(handler.getPlayer());
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-                LAST_SENT.remove(handler.getPlayer().getUUID()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            ServerPlayer player = handler.getPlayer();
+            HeroKit kit = KitRegistry.get(data(player).active);
+            if (kit != null) kit.onRemove(player);
+            LAST_SENT.remove(player.getUUID());
+        });
 
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             PowerData d = data(newPlayer);
+            HeroKit kit = KitRegistry.get(d.active);
+            if (kit != null) kit.onRemove(oldPlayer);
             if (!alive) { // a real death, not returning from the End
                 d.energy = PowerData.MAX;
                 d.instability = 0;
+                d.cooldowns.clear();
             }
             LAST_SENT.remove(newPlayer.getUUID());
-            HeroKit kit = KitRegistry.get(d.active);
             if (kit != null) kit.onEquip(newPlayer);
         });
 
@@ -63,15 +70,25 @@ public final class PowerManager {
             HeroKit kit = KitRegistry.get(data(player).active);
             return kit == null || kit.allowDamage(player, source, amount);
         });
+
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+            if (!(entity instanceof ServerPlayer player)) return;
+            HeroKit kit = KitRegistry.get(data(player).active);
+            if (kit != null) kit.afterDamage(player, source, baseDamage, damageTaken, blocked);
+        });
     }
 
     public static void unlock(ServerPlayer player, HeroKit kit) {
-        data(player).unlocked.add(kit.id());
+        PowerData d = data(player);
+        boolean newlyUnlocked = d.unlocked.add(kit.id());
         select(player, kit.id());
+        Component kitName = Component.translatable("kit." + kit.id().getNamespace() + "." + kit.id().getPath());
+        player.displayClientMessage(Component.translatable(
+                newlyUnlocked ? "message.doomsdayheroes.unlocked" : "message.doomsdayheroes.equipped", kitName), true);
     }
 
     /** id == null turns powers off. */
-    public static void select(ServerPlayer player, net.minecraft.resources.Identifier id) {
+    public static void select(ServerPlayer player, Identifier id) {
         PowerData d = data(player);
         if (id != null && (!d.unlocked.contains(id) || KitRegistry.get(id) == null)) return;
         HeroKit old = KitRegistry.get(d.active);
@@ -79,6 +96,7 @@ public final class PowerManager {
         d.active = id;
         HeroKit next = KitRegistry.get(id);
         if (next != null) next.onEquip(player);
+        syncNow(player, d);
     }
 
     public static void use(ServerPlayer player, AbilitySlot slot) {
@@ -98,6 +116,7 @@ public final class PowerManager {
         d.cooldowns.put(ability.id(), ability.cooldownTicks());
         d.instability = Math.min(PowerData.MAX, d.instability + ability.instabilityGain());
         if (d.instability >= PowerData.MAX) backlash(player, d);
+        syncNow(player, d);
     }
 
     private static void backlash(ServerPlayer player, PowerData d) {
@@ -127,12 +146,16 @@ public final class PowerManager {
         if (kit != null) kit.tick(player);
 
         if (player.tickCount % 2 == 0) {
-            SyncPowerS2C packet = SyncPowerS2C.of(d);
-            if (!packet.equals(LAST_SENT.get(player.getUUID()))
-                    && ServerPlayNetworking.canSend(player, SyncPowerS2C.TYPE)) {
-                ServerPlayNetworking.send(player, packet);
-                LAST_SENT.put(player.getUUID(), packet);
-            }
+            syncNow(player, d);
+        }
+    }
+
+    private static void syncNow(ServerPlayer player, PowerData d) {
+        SyncPowerS2C packet = SyncPowerS2C.of(d);
+        if (!packet.equals(LAST_SENT.get(player.getUUID()))
+                && ServerPlayNetworking.canSend(player, SyncPowerS2C.TYPE)) {
+            ServerPlayNetworking.send(player, packet);
+            LAST_SENT.put(player.getUUID(), packet);
         }
     }
 
