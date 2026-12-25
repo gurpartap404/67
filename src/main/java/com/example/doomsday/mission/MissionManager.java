@@ -10,6 +10,9 @@ import com.example.doomsday.item.ModItems;
 import com.example.doomsday.network.SpawnVfxS2C;
 import com.example.doomsday.network.SyncMissionS2C;
 import com.example.doomsday.network.VfxType;
+import com.example.doomsday.world.NeoTokyoChunkGenerator;
+import com.example.doomsday.world.OrbitalCitadelDimension;
+import com.example.doomsday.world.WorldEventManager;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -17,6 +20,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -27,6 +31,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -38,7 +43,8 @@ import java.util.UUID;
 /**
  * Unstable SMP Story Mode–style Mission Manager.
  * Manages all 4 story missions, wave progression, boss phases, Story Mode title banners,
- * civilian cheers, reward chests, custom arena landmark bindings, and live client HUD sync.
+ * civilian cheers, reward chests, hardcoded solid Neo-Tokyo district coordinates,
+ * safe ground checks (never spawns in the void), and live client HUD sync.
  */
 public final class MissionManager {
     public record MissionDef(String id, int bit, String title, String location, String recommended, int accentArgb) {}
@@ -47,7 +53,15 @@ public final class MissionManager {
             new MissionDef("shrine_chaos", 1, "Chaos at the Shrine", "Kyoto Temple Courtyard", "Scarlet Witch / Doom / Thor", 0xFFFF2450),
             new MissionDef("neon_ambush", 2, "Neon Crossing Ambush", "Shibuya Neon Plaza", "Spider-Man / Captain America", 0xFF3DA5FF),
             new MissionDef("skyline_strike", 4, "Skyline Strike", "Tokyo Tower Spire", "Iron Man / Thor / Human Torch", 0xFF42E8FF),
-            new MissionDef("doomsday_protocol", 8, "Doomsday Protocol", "Central Tower Arena", "All Heroes (Grand Finale)", 0xFF32FF72)
+            new MissionDef("doomsday_protocol", 8, "Doomsday Protocol", "Citadel Overlook Arena", "All Heroes (Grand Finale)", 0xFF32FF72)
+    );
+
+    // Hardcoded solid district coordinates inside Neo-Tokyo (y=65+ on verified solid ground)
+    private static final Map<String, Vec3> DEFAULT_LOCATIONS = Map.of(
+            "shrine_chaos", new Vec3(NeoTokyoChunkGenerator.KYOTO_X + 0.5, NeoTokyoChunkGenerator.GROUND_Y + 1.0, NeoTokyoChunkGenerator.KYOTO_Z + 0.5),
+            "neon_ambush", new Vec3(NeoTokyoChunkGenerator.SHIBUYA_X + 0.5, NeoTokyoChunkGenerator.GROUND_Y + 1.0, NeoTokyoChunkGenerator.SHIBUYA_Z + 0.5),
+            "skyline_strike", new Vec3(NeoTokyoChunkGenerator.TOWER_X + 0.5, NeoTokyoChunkGenerator.GROUND_Y + 1.0, NeoTokyoChunkGenerator.TOWER_Z + 30.5),
+            "doomsday_protocol", new Vec3(NeoTokyoChunkGenerator.OVERLOOK_X + 0.5, NeoTokyoChunkGenerator.GROUND_Y + 1.0, NeoTokyoChunkGenerator.OVERLOOK_Z + 0.5)
     );
 
     private static final Map<UUID, ActiveMission> ACTIVE = new HashMap<>();
@@ -87,13 +101,42 @@ public final class MissionManager {
         }
     }
 
+    private static Vec3 missionCoords(String missionId) {
+        Vec3 bound = BOUND_LOCATIONS.get(missionId);
+        if (bound != null) return bound;
+        return DEFAULT_LOCATIONS.getOrDefault(missionId, new Vec3(0.5, NeoTokyoChunkGenerator.GROUND_Y + 1.0, 0.5));
+    }
+
+    private static ServerLevel resolveMissionLevel(ServerPlayer player, String missionId) {
+        // Bound locations use the player's current dimension; default district arenas live in Neo-Tokyo
+        if (BOUND_LOCATIONS.containsKey(missionId)) {
+            return player.level();
+        }
+        MinecraftServer server = player.level().getServer();
+        if (server != null) {
+            ServerLevel neoTokyo = server.getLevel(OrbitalCitadelDimension.DIMENSION_KEY);
+            if (neoTokyo != null) return neoTokyo;
+        }
+        return player.level();
+    }
+
+    private static int safeGroundY(ServerLevel level, int x, int z) {
+        level.getChunk(x >> 4, z >> 4);
+        return WorldEventManager.findSolidGroundY(level, x, z);
+    }
+
     public static boolean teleportToMission(ServerPlayer player, String missionId) {
-        Vec3 pos = BOUND_LOCATIONS.get(missionId);
-        if (pos == null) {
-            player.displayClientMessage(Component.literal("§7No landmark set for §e" + missionId + "§7 — fight right here or run §e/doom mission setloc " + missionId), true);
+        ServerLevel targetLevel = resolveMissionLevel(player, missionId);
+        Vec3 pos = missionCoords(missionId);
+        int gy = safeGroundY(targetLevel, (int) Math.floor(pos.x), (int) Math.floor(pos.z));
+        if (gy < 0) {
+            player.displayClientMessage(Component.literal("§cNo solid ground at §e" + missionId + "§c!"), true);
             return false;
         }
-        player.teleportTo(pos.x, pos.y + 0.5, pos.z);
+        Vec3 dest = new Vec3(pos.x, gy + 0.5, pos.z);
+        player.teleport(new TeleportTransition(
+                targetLevel, dest, Vec3.ZERO, player.getYRot(), player.getXRot(), TeleportTransition.DO_NOTHING));
+        player.resetFallDistance();
         player.displayClientMessage(Component.literal("§bDeployed to §e" + missionId), true);
         return true;
     }
@@ -104,10 +147,22 @@ public final class MissionManager {
             player.sendSystemMessage(Component.literal("§cUnknown mission: " + missionId));
             return false;
         }
-        ServerLevel level = player.level();
-        Vec3 anchor = BOUND_LOCATIONS.getOrDefault(missionId, player.position());
-        if (BOUND_LOCATIONS.containsKey(missionId) && player.position().distanceTo(anchor) > 48.0) {
-            player.teleportTo(anchor.x, anchor.y + 0.5, anchor.z);
+        ServerLevel level = resolveMissionLevel(player, missionId);
+        Vec3 rawAnchor = missionCoords(missionId);
+        int ax = (int) Math.floor(rawAnchor.x);
+        int az = (int) Math.floor(rawAnchor.z);
+        int solidY = safeGroundY(level, ax, az);
+        if (solidY < 0) {
+            player.sendSystemMessage(Component.literal("§cCannot start mission over void — no solid ground found at §e" + def.location));
+            return false;
+        }
+        Vec3 anchor = new Vec3(ax + 0.5, solidY, az + 0.5);
+
+        // Safely deploy player onto solid mission arena if far away or in another dimension
+        if (!player.level().dimension().equals(level.dimension()) || player.position().distanceTo(anchor) > 48.0) {
+            player.teleport(new TeleportTransition(
+                    level, anchor.add(0, 0.5, 0), Vec3.ZERO, 180.0F, 0.0F, TeleportTransition.DO_NOTHING));
+            player.resetFallDistance();
         }
 
         String tag = player.getUUID() + ":" + missionId;
@@ -147,7 +202,11 @@ public final class MissionManager {
         m.goal = 1;
 
         level.setDayTime(18000L); // Dramatic dark sky over the shrine
-        Vec3 spawn = m.anchor.add(0, 2.5, -10);
+        int sx = (int) Math.floor(m.anchor.x);
+        int sz = (int) Math.floor(m.anchor.z - 10);
+        int sy = safeGroundY(level, sx, sz);
+        if (sy < 0) sy = (int) m.anchor.y;
+        Vec3 spawn = new Vec3(sx + 0.5, sy + 1.5, sz + 0.5);
         SpawnVfxS2C.broadcast(level, VfxType.LIGHTNING_BOLT, spawn.add(0, 34, 0), spawn, 0.42F, 0xFFFF1845, 18, 0.8F, -1);
         SpawnVfxS2C.broadcastPoint(level, VfxType.SOLAR_BLAST, spawn, 10.0F, 0xFFFF1845, 18, 0.9F);
 
@@ -175,7 +234,11 @@ public final class MissionManager {
             DoombotEntity bot = ModEntities.DOOMBOT.create(level, EntitySpawnReason.EVENT);
             if (bot == null) continue;
             double ang = (Math.PI * 2.0 * i) / botCount;
-            Vec3 sp = m.anchor.add(Math.cos(ang) * 11.0, 0.5, Math.sin(ang) * 11.0);
+            int bx = (int) Math.floor(m.anchor.x + Math.cos(ang) * 11.0);
+            int bz = (int) Math.floor(m.anchor.z + Math.sin(ang) * 11.0);
+            int by = safeGroundY(level, bx, bz);
+            if (by < 0) by = (int) m.anchor.y;
+            Vec3 sp = new Vec3(bx + 0.5, by, bz + 0.5);
             bot.setPos(sp.x, sp.y, sp.z);
             bot.setMissionTag(m.tag);
             level.addFreshEntity(bot);
@@ -184,7 +247,11 @@ public final class MissionManager {
         if (spawnCaptain) {
             DoombotEntity cap = ModEntities.DOOMBOT.create(level, EntitySpawnReason.EVENT);
             if (cap != null) {
-                cap.setPos(m.anchor.x, m.anchor.y + 0.5, m.anchor.z - 12.0);
+                int cx = (int) Math.floor(m.anchor.x);
+                int cz = (int) Math.floor(m.anchor.z - 12.0);
+                int cy = safeGroundY(level, cx, cz);
+                if (cy < 0) cy = (int) m.anchor.y;
+                cap.setPos(cx + 0.5, cy, cz + 0.5);
                 cap.promoteToCaptain("Doombot Captain", 150.0);
                 cap.setMissionTag(m.tag);
                 level.addFreshEntity(cap);
@@ -210,7 +277,11 @@ public final class MissionManager {
             DroneStrikerEntity drone = ModEntities.DRONE_STRIKER.create(level, EntitySpawnReason.EVENT);
             if (drone == null) continue;
             double ang = (Math.PI * 2.0 * i) / count;
-            Vec3 sp = m.anchor.add(Math.cos(ang) * 12.0, 6.0, Math.sin(ang) * 12.0);
+            int dx = (int) Math.floor(m.anchor.x + Math.cos(ang) * 12.0);
+            int dz = (int) Math.floor(m.anchor.z + Math.sin(ang) * 12.0);
+            int dy = safeGroundY(level, dx, dz);
+            if (dy < 0) dy = (int) m.anchor.y;
+            Vec3 sp = new Vec3(dx + 0.5, dy + 6.0, dz + 0.5);
             drone.setPos(sp.x, sp.y, sp.z);
             drone.setMissionTag(m.tag);
             level.addFreshEntity(drone);
@@ -219,7 +290,11 @@ public final class MissionManager {
         if (spawnPrime) {
             DroneStrikerEntity prime = ModEntities.DRONE_STRIKER.create(level, EntitySpawnReason.EVENT);
             if (prime != null) {
-                prime.setPos(m.anchor.x, m.anchor.y + 8.0, m.anchor.z - 12.0);
+                int px = (int) Math.floor(m.anchor.x);
+                int pz = (int) Math.floor(m.anchor.z - 12.0);
+                int py = safeGroundY(level, px, pz);
+                if (py < 0) py = (int) m.anchor.y;
+                prime.setPos(px + 0.5, py + 8.0, pz + 0.5);
                 prime.promoteToPrime("Doombot Prime", 190.0);
                 prime.setMissionTag(m.tag);
                 level.addFreshEntity(prime);
@@ -238,7 +313,11 @@ public final class MissionManager {
         m.progress = 0;
         m.goal = 1;
 
-        Vec3 spawn = m.anchor.add(0, 2.0, -12);
+        int dx = (int) Math.floor(m.anchor.x);
+        int dz = (int) Math.floor(m.anchor.z - 12);
+        int dy = safeGroundY(level, dx, dz);
+        if (dy < 0) dy = (int) m.anchor.y;
+        Vec3 spawn = new Vec3(dx + 0.5, dy + 1.0, dz + 0.5);
         for (int i = 0; i < 6; i++) {
             double ang = (Math.PI * 2.0 * i) / 6.0;
             Vec3 g = spawn.add(Math.cos(ang) * 8.0, 0, Math.sin(ang) * 8.0);
@@ -368,20 +447,28 @@ public final class MissionManager {
                 {"Engineer Sato", "skyline_strike"}
         };
         for (int i = 0; i < givers.length; i++) {
+            double ang = (Math.PI * 2.0 * i) / givers.length;
+            int gx = (int) Math.floor(center.x + Math.cos(ang) * 4.5);
+            int gz = (int) Math.floor(center.z + Math.sin(ang) * 4.5);
+            int gy = safeGroundY(level, gx, gz);
+            if (gy < 0) continue;
             CityCivilianEntity g = ModEntities.CITY_CIVILIAN.create(level, EntitySpawnReason.COMMAND);
             if (g == null) continue;
-            double ang = (Math.PI * 2.0 * i) / givers.length;
-            g.setPos(center.x + Math.cos(ang) * 4.5, center.y + 0.2, center.z + Math.sin(ang) * 4.5);
+            g.setPos(gx + 0.5, gy, gz + 0.5);
             g.configureAsQuestGiver(givers[i][0], givers[i][1]);
             level.addFreshEntity(g);
             spawned++;
         }
         for (int i = 0; i < count; i++) {
-            CityCivilianEntity c = ModEntities.CITY_CIVILIAN.create(level, EntitySpawnReason.COMMAND);
-            if (c == null) continue;
             double ang = (Math.PI * 2.0 * i) / Math.max(1, count);
             double r = 6.0 + (i % 3) * 3.5;
-            c.setPos(center.x + Math.cos(ang) * r, center.y + 0.2, center.z + Math.sin(ang) * r);
+            int cx = (int) Math.floor(center.x + Math.cos(ang) * r);
+            int cz = (int) Math.floor(center.z + Math.sin(ang) * r);
+            int cy = safeGroundY(level, cx, cz);
+            if (cy < 0) continue;
+            CityCivilianEntity c = ModEntities.CITY_CIVILIAN.create(level, EntitySpawnReason.COMMAND);
+            if (c == null) continue;
+            c.setPos(cx + 0.5, cy, cz + 0.5);
             level.addFreshEntity(c);
             spawned++;
         }

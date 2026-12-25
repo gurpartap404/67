@@ -28,7 +28,6 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -50,11 +49,17 @@ public final class WorldEventManager {
     public record TerminalDef(String id, int bit, String name, String subtitle,
                               int defaultOffsetX, int defaultOffsetZ, int accentArgb) {}
 
+    public static final int SAFE_CITY_BOUND = 240;
+
     public static final List<TerminalDef> TERMINALS = List.of(
-            new TerminalDef("shibuya", 1, "Shibuya Neon Crossing", "Central Plaza", 0, 0, 0xFF3DA5FF),
-            new TerminalDef("kyoto", 2, "Kyoto Torii Shrine", "Traditional Quarter", -85, -45, 0xFFFF2B55),
-            new TerminalDef("tokyo_tower", 4, "Tokyo Tower Skydeck", "Aerial Spire Hub", 78, -62, 0xFF42E8FF),
-            new TerminalDef("citadel_overlook", 8, "Citadel Overlook", "Outer Orbital Ring", 25, 96, 0xFF32FF72)
+            new TerminalDef("shibuya", 1, "Shibuya Neon Crossing", "Central Plaza",
+                    NeoTokyoChunkGenerator.SHIBUYA_X, NeoTokyoChunkGenerator.SHIBUYA_Z, 0xFF3DA5FF),
+            new TerminalDef("kyoto", 2, "Kyoto Torii Shrine", "Traditional Quarter",
+                    NeoTokyoChunkGenerator.KYOTO_X, NeoTokyoChunkGenerator.KYOTO_Z, 0xFFFF2B55),
+            new TerminalDef("tokyo_tower", 4, "Tokyo Tower Plaza", "Aerial Spire Hub",
+                    NeoTokyoChunkGenerator.TOWER_X, NeoTokyoChunkGenerator.TOWER_Z + 32, 0xFF42E8FF),
+            new TerminalDef("citadel_overlook", 8, "Citadel Overlook", "Outer Orbital Ring",
+                    NeoTokyoChunkGenerator.OVERLOOK_X, NeoTokyoChunkGenerator.OVERLOOK_Z, 0xFF32FF72)
     );
 
     private static final AttachmentType<ReputationData> DATA = AttachmentRegistry.create(
@@ -72,6 +77,41 @@ public final class WorldEventManager {
     private static int serverTick = 0;
 
     private WorldEventManager() {}
+
+    /**
+     * Scans downward from y=120 to y=50 for a real solid block (!isAir && blocksMotion).
+     * Returns y+1 (standing coordinate) or -999 if over void / no solid ground exists.
+     */
+    public static int findSolidGroundY(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos bp = new BlockPos.MutableBlockPos();
+        for (int y = 120; y >= 50; y--) {
+            bp.set(x, y, z);
+            var state = level.getBlockState(bp);
+            if (!state.isAir() && state.blocksMotion()) {
+                return y + 1;
+            }
+        }
+        return -999;
+    }
+
+    /** Returns true if there is a solid block within maxDrop blocks below startY. */
+    public static boolean hasSolidGroundBelow(ServerLevel level, int x, int startY, int z, int maxDrop) {
+        BlockPos.MutableBlockPos bp = new BlockPos.MutableBlockPos();
+        int top = Math.min(startY, level.getMaxY());
+        int bot = Math.max(level.getMinY(), startY - maxDrop);
+        for (int y = top; y >= bot; y--) {
+            bp.set(x, y, z);
+            var state = level.getBlockState(bp);
+            if (!state.isAir() && state.blocksMotion()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean isWithinSafeCityBounds(double x, double z) {
+        return Math.abs(x) <= SAFE_CITY_BOUND && Math.abs(z) <= SAFE_CITY_BOUND;
+    }
 
     public static ReputationData data(ServerPlayer player) {
         return player.getAttachedOrCreate(DATA);
@@ -94,11 +134,16 @@ public final class WorldEventManager {
     public static Vec3 resolveTerminalPos(ServerLevel level, TerminalDef def) {
         Vec3 bound = TERMINAL_POSITIONS.get(def.id);
         if (bound != null) return bound;
-        BlockPos spawn = level.getLevelData().getRespawnData().pos();
-        int x = spawn.getX() + def.defaultOffsetX;
-        int z = spawn.getZ() + def.defaultOffsetZ;
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-        if (y <= level.getMinY() + 1) y = spawn.getY();
+        int x = def.defaultOffsetX;
+        int z = def.defaultOffsetZ;
+        if (!level.dimension().equals(OrbitalCitadelDimension.DIMENSION_KEY)) {
+            BlockPos spawn = level.getLevelData().getRespawnData().pos();
+            x = spawn.getX() + def.defaultOffsetX;
+            z = spawn.getZ() + def.defaultOffsetZ;
+        }
+        level.getChunk(x >> 4, z >> 4);
+        int y = findSolidGroundY(level, x, z);
+        if (y < 0) y = NeoTokyoChunkGenerator.GROUND_Y + 1;
         return new Vec3(x + 0.5, y, z + 0.5);
     }
 
@@ -152,14 +197,25 @@ public final class WorldEventManager {
             } else if (!MissionManager.hasActiveMission(player)
                     && !player.isSpectator()
                     && serverTick >= NEXT_CRIME_TICK.getOrDefault(id, serverTick + 1200)) {
-                String[] types = {"ambush", "drones", "shrine"};
-                spawnStreetCrime(player, types[level.random.nextInt(types.length)]);
-                NEXT_CRIME_TICK.put(id, serverTick + 1900 + level.random.nextInt(800));
+                boolean safeZone = isWithinSafeCityBounds(player.getX(), player.getZ())
+                        && findSolidGroundY(level, player.getBlockX(), player.getBlockZ()) >= 0
+                        && (!player.getAbilities().flying
+                            || hasSolidGroundBelow(level, player.getBlockX(), player.getBlockY(), player.getBlockZ(), 8));
+                if (safeZone) {
+                    String[] types = {"ambush", "drones", "shrine"};
+                    spawnStreetCrime(player, types[level.random.nextInt(types.length)]);
+                    NEXT_CRIME_TICK.put(id, serverTick + 1900 + level.random.nextInt(800));
+                } else {
+                    // Defer until player lands back inside the solid Neo-Tokyo city
+                    NEXT_CRIME_TICK.put(id, serverTick + 200);
+                }
             }
 
             // Villain alignment reactivity: spawn Hero Patrol / Enforcer Drones when reputation is low
             ReputationData rd = data(player);
-            if (rd.reputation <= -25 && !player.isCreative() && !player.isSpectator()) {
+            if (rd.reputation <= -25 && !player.isCreative() && !player.isSpectator()
+                    && isWithinSafeCityBounds(player.getX(), player.getZ())
+                    && findSolidGroundY(level, player.getBlockX(), player.getBlockZ()) >= 0) {
                 int cd = ENFORCER_COOLDOWN.getOrDefault(id, 600) - 1;
                 if (cd <= 0) {
                     spawnEnforcerPatrol(level, player, rd.reputation <= -50 ? 3 : 2);
@@ -196,58 +252,83 @@ public final class WorldEventManager {
 
     public static boolean spawnStreetCrime(ServerPlayer player, String type) {
         ServerLevel level = player.level();
-        double angle = level.random.nextDouble() * Math.PI * 2.0;
-        double dist = 42.0 + level.random.nextDouble() * 44.0;
-        int tx = (int) Math.round(player.getX() + Math.cos(angle) * dist);
-        int tz = (int) Math.round(player.getZ() + Math.sin(angle) * dist);
-        int ty = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
-        if (ty <= level.getMinY() + 2 || Math.abs(ty - player.getY()) > 45.0) {
-            ty = (int) Math.round(player.getY());
+        // Search up to 12 candidate spots inside safe city bounds with real solid ground (y=120..50)
+        int tx = 0, tz = 0, ty = -999;
+        for (int attempt = 0; attempt < 12; attempt++) {
+            double angle = level.random.nextDouble() * Math.PI * 2.0;
+            double dist = 36.0 + level.random.nextDouble() * 48.0;
+            int candX = (int) Math.round(player.getX() + Math.cos(angle) * dist);
+            int candZ = (int) Math.round(player.getZ() + Math.sin(angle) * dist);
+            if (!isWithinSafeCityBounds(candX, candZ)) continue;
+            level.getChunk(candX >> 4, candZ >> 4);
+            int solidY = findSolidGroundY(level, candX, candZ);
+            if (solidY >= 0) {
+                tx = candX;
+                tz = candZ;
+                ty = solidY;
+                break;
+            }
         }
-        Vec3 pos = new Vec3(tx + 0.5, ty + 0.5, tz + 0.5);
+        if (ty < 0) {
+            player.displayClientMessage(Component.literal("§7No solid city ground nearby for a street crime."), true);
+            return false;
+        }
+        Vec3 pos = new Vec3(tx + 0.5, ty, tz + 0.5);
         String tag = "crime:" + player.getUUID() + ":" + serverTick;
 
         String title;
         int accent;
-        int remaining;
+        int remaining = 0;
 
         switch (type) {
             case "drones" -> {
                 title = "Rooftop Drone Strike";
                 accent = 0xFF42E8FF;
-                remaining = 3;
+                int targetCount = 3;
                 Vec3 airPos = pos.add(0, 10.0, 0);
-                for (int i = 0; i < remaining; i++) {
+                for (int i = 0; i < targetCount; i++) {
                     DroneStrikerEntity drone = ModEntities.DRONE_STRIKER.create(level, EntitySpawnReason.EVENT);
                     if (drone == null) continue;
-                    double a = (Math.PI * 2.0 * i) / remaining;
-                    drone.setPos(airPos.x + Math.cos(a) * 5.0, airPos.y + (i % 2) * 2.0, airPos.z + Math.sin(a) * 5.0);
+                    double a = (Math.PI * 2.0 * i) / targetCount;
+                    int dx = (int) Math.round(pos.x + Math.cos(a) * 5.0);
+                    int dz = (int) Math.round(pos.z + Math.sin(a) * 5.0);
+                    int gy = findSolidGroundY(level, dx, dz);
+                    if (gy < 0) gy = ty;
+                    drone.setPos(dx + 0.5, gy + 9.0 + (i % 2) * 2.0, dz + 0.5);
                     drone.setMissionTag(tag);
                     level.addFreshEntity(drone);
+                    remaining++;
                 }
                 pos = airPos;
             }
             case "shrine" -> {
                 title = "Shrine Disturbance";
                 accent = 0xFFFF2450;
-                remaining = 4;
                 SpawnVfxS2C.broadcastPoint(level, VfxType.SOLAR_BLAST, pos, 7.5F, accent, 20, 0.35F);
                 for (int i = 0; i < 2; i++) {
+                    int bx = tx + (i == 0 ? -3 : 3);
+                    int gy = findSolidGroundY(level, bx, tz);
+                    if (gy < 0) continue;
                     DoombotEntity bot = ModEntities.DOOMBOT.create(level, EntitySpawnReason.EVENT);
                     if (bot != null) {
-                        bot.setPos(pos.x + (i == 0 ? -3.0 : 3.0), pos.y, pos.z);
+                        bot.setPos(bx + 0.5, gy, tz + 0.5);
                         bot.setCustomName(Component.literal("§cChaos Thrall"));
                         bot.setMissionTag(tag);
                         level.addFreshEntity(bot);
+                        remaining++;
                     }
                 }
                 for (int i = 0; i < 2; i++) {
+                    int bz = tz + (i == 0 ? -4 : 4);
+                    int gy = findSolidGroundY(level, tx, bz);
+                    if (gy < 0) gy = ty;
                     DroneStrikerEntity drone = ModEntities.DRONE_STRIKER.create(level, EntitySpawnReason.EVENT);
                     if (drone != null) {
-                        drone.setPos(pos.x, pos.y + 4.5, pos.z + (i == 0 ? -4.0 : 4.0));
+                        drone.setPos(tx + 0.5, gy + 4.5, bz + 0.5);
                         drone.setCustomName(Component.literal("§cRift Wisp"));
                         drone.setMissionTag(tag);
                         level.addFreshEntity(drone);
+                        remaining++;
                     }
                 }
             }
@@ -255,23 +336,31 @@ public final class WorldEventManager {
                 type = "ambush";
                 title = "Shibuya Street Ambush";
                 accent = 0xFFFF8830;
-                remaining = 4;
-                for (int i = 0; i < remaining; i++) {
+                for (int i = 0; i < 4; i++) {
+                    double a = (Math.PI * 2.0 * i) / 4.0;
+                    int bx = (int) Math.round(tx + Math.cos(a) * 4.0);
+                    int bz = (int) Math.round(tz + Math.sin(a) * 4.0);
+                    int gy = findSolidGroundY(level, bx, bz);
+                    if (gy < 0) continue;
                     DoombotEntity bot = ModEntities.DOOMBOT.create(level, EntitySpawnReason.EVENT);
                     if (bot == null) continue;
-                    double a = (Math.PI * 2.0 * i) / remaining;
-                    bot.setPos(pos.x + Math.cos(a) * 4.0, pos.y, pos.z + Math.sin(a) * 4.0);
+                    bot.setPos(bx + 0.5, gy, bz + 0.5);
                     bot.setMissionTag(tag);
                     level.addFreshEntity(bot);
+                    remaining++;
                 }
-                // Spawn a fleeing civilian at the robbery site for dynamic atmosphere
-                CityCivilianEntity civ = ModEntities.CITY_CIVILIAN.create(level, EntitySpawnReason.EVENT);
-                if (civ != null) {
-                    civ.setPos(pos.x + 1.5, pos.y, pos.z + 1.5);
-                    level.addFreshEntity(civ);
+                // Spawn a fleeing civilian on verified solid ground at the robbery site
+                int cy = findSolidGroundY(level, tx + 1, tz + 1);
+                if (cy >= 0) {
+                    CityCivilianEntity civ = ModEntities.CITY_CIVILIAN.create(level, EntitySpawnReason.EVENT);
+                    if (civ != null) {
+                        civ.setPos(tx + 1.5, cy, tz + 1.5);
+                        level.addFreshEntity(civ);
+                    }
                 }
             }
         }
+        if (remaining <= 0) return false;
 
         ACTIVE_CRIMES.put(player.getUUID(), new ActiveCrime(player.getUUID(), tag, title, pos, accent, remaining));
 
@@ -467,8 +556,13 @@ public final class WorldEventManager {
         for (TerminalDef def : TERMINALS) {
             int tx = (int) Math.round(center.x + def.defaultOffsetX);
             int tz = (int) Math.round(center.z + def.defaultOffsetZ);
-            int ty = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
-            if (ty <= level.getMinY() + 1) ty = (int) Math.round(center.y);
+            if (level.dimension().equals(OrbitalCitadelDimension.DIMENSION_KEY)) {
+                tx = def.defaultOffsetX;
+                tz = def.defaultOffsetZ;
+            }
+            level.getChunk(tx >> 4, tz >> 4);
+            int ty = findSolidGroundY(level, tx, tz);
+            if (ty < 0) continue;
             Vec3 pos = new Vec3(tx + 0.5, ty, tz + 0.5);
             bindTerminal(def.id, pos);
 
@@ -486,10 +580,11 @@ public final class WorldEventManager {
             double radius = 22.0 + (i % 4) * 24.0;
             int sx = (int) Math.round(center.x + Math.cos(ang) * radius);
             int sz = (int) Math.round(center.z + Math.sin(ang) * radius);
-            int sy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx, sz);
-            if (sy <= level.getMinY() + 1) sy = (int) Math.round(center.y);
+            level.getChunk(sx >> 4, sz >> 4);
+            int sy = findSolidGroundY(level, sx, sz);
+            if (sy < 0) continue;
             // Put half slightly elevated for swinging/flying exploration!
-            double yOff = (i % 3 == 0) ? 1.4 : (i % 3 == 1 ? 6.5 : 13.0);
+            double yOff = (i % 3 == 0) ? 0.8 : (i % 3 == 1 ? 5.5 : 12.0);
 
             InfinityShardEntity shard = ModEntities.INFINITY_SHARD.create(level, EntitySpawnReason.COMMAND);
             if (shard != null) {

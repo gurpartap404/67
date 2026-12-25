@@ -85,8 +85,11 @@ public class OrbitalCitadelChunkGenerator extends ChunkGenerator {
             {-16, 152, -192, 26, 0}
     };
 
+    private final NeoTokyoChunkGenerator neoTokyo;
+
     public OrbitalCitadelChunkGenerator(BiomeSource biomeSource) {
         super(biomeSource);
+        this.neoTokyo = new NeoTokyoChunkGenerator(biomeSource);
     }
 
     @Override
@@ -97,7 +100,7 @@ public class OrbitalCitadelChunkGenerator extends ChunkGenerator {
     @Override
     public void applyCarvers(WorldGenRegion level, long seed, RandomState random, BiomeManager biomeManager,
                              StructureManager structureManager, ChunkAccess chunk) {
-        // Intentional void/megacity world — no cave carvers.
+        // Solid Neo-Tokyo city world — no cave carvers.
     }
 
     @Override
@@ -107,14 +110,14 @@ public class OrbitalCitadelChunkGenerator extends ChunkGenerator {
 
     @Override
     public void spawnOriginalMobs(WorldGenRegion level) {
-        // Clean cinematic megacity with no random mob clutter.
+        // Managed by MissionManager & WorldEventManager.
     }
 
     @Override
     public int getGenDepth() { return GEN_DEPTH; }
 
     @Override
-    public int getSeaLevel() { return 0; }
+    public int getSeaLevel() { return NeoTokyoChunkGenerator.GROUND_Y - 2; }
 
     @Override
     public int getMinY() { return MIN_Y; }
@@ -122,6 +125,13 @@ public class OrbitalCitadelChunkGenerator extends ChunkGenerator {
     @Override
     public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState randomState,
                                                         StructureManager structureManager, ChunkAccess chunk) {
+        // Delegate straight to NeoTokyoChunkGenerator so even existing saves using the old codec
+        // generate the full solid 512x512 Neo-Tokyo / Japan megacity instead of the old void platform.
+        return this.neoTokyo.fillFromNoise(blender, randomState, structureManager, chunk);
+    }
+
+    private CompletableFuture<ChunkAccess> fillLegacyVoidCitadel(Blender blender, RandomState randomState,
+                                                                 StructureManager structureManager, ChunkAccess chunk) {
         int startX = chunk.getPos().getMinBlockX();
         int startZ = chunk.getPos().getMinBlockZ();
         int endX = startX + 15;
@@ -518,24 +528,16 @@ public class OrbitalCitadelChunkGenerator extends ChunkGenerator {
 
     @Override
     public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
-        double dist = Math.hypot(x, z);
-        return dist <= 188.0 ? BASE_Y + 1 : 0;
+        return this.neoTokyo.getBaseHeight(x, z, type, level, random);
     }
 
     @Override
     public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
-        BlockState[] states = new BlockState[GEN_DEPTH];
-        for (int i = 0; i < GEN_DEPTH; i++) states[i] = AIR;
-        double dist = Math.hypot(x, z);
-        if (dist <= 188.0) {
-            int idx = BASE_Y - MIN_Y;
-            if (idx >= 0 && idx < GEN_DEPTH) states[idx] = DEEPSLATE_TILE;
-        }
-        return new NoiseColumn(MIN_Y, states);
+        return this.neoTokyo.getBaseColumn(x, z, level, random);
     }
 
     @Override
     public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
-        info.add("Orbital Citadel Megacity (Doomsday Heroes)");
+        this.neoTokyo.addDebugScreenInfo(info, random, pos);
     }
 }

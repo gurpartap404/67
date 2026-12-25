@@ -122,9 +122,9 @@
   "message.doomsdayheroes.rally_active": "SOLDIER'S RALLY!",
   "message.doomsdayheroes.surge_start": "BLACK-EYE SURGE!",
   "message.doomsdayheroes.surge_end": "Black-Eye Surge ended",
-  "message.doomsdayheroes.citadel_enter": "Entering Orbital Citadel",
+  "message.doomsdayheroes.citadel_enter": "Entering Neo-Tokyo (Shibuya Crossing)",
   "message.doomsdayheroes.citadel_leave": "Returning to Overworld",
-  "message.doomsdayheroes.citadel_missing": "Orbital Citadel dimension not loaded!",
+  "message.doomsdayheroes.citadel_missing": "Neo-Tokyo dimension not loaded!",
   "message.doomsdayheroes.boss_spawned": "Scarlet Witch has arrived!",
   "message.doomsdayheroes.doom_boss_spawned": "Doctor Doom has arrived!"
 }

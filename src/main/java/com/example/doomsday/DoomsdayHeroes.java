@@ -17,6 +17,7 @@ import com.example.doomsday.mission.MissionManager;
 import com.example.doomsday.network.ModNetworking;
 import com.example.doomsday.power.KitRegistry;
 import com.example.doomsday.power.PowerManager;
+import com.example.doomsday.world.NeoTokyoChunkGenerator;
 import com.example.doomsday.world.OrbitalCitadelChunkGenerator;
 import com.example.doomsday.world.WorldEventManager;
 import net.fabricmc.api.ModInitializer;
@@ -43,6 +44,7 @@ public class DoomsdayHeroes implements ModInitializer {
         KitRegistry.register(new CaptainAmericaKit());
         KitRegistry.register(new SpiderManKit());
         KitRegistry.register(new ScarletWitchKit());
+        Registry.register(BuiltInRegistries.CHUNK_GENERATOR, id("neo_tokyo"), NeoTokyoChunkGenerator.CODEC);
         Registry.register(BuiltInRegistries.CHUNK_GENERATOR, id("orbital_citadel"), OrbitalCitadelChunkGenerator.CODEC);
         ModEntities.register();
         ModItems.register();

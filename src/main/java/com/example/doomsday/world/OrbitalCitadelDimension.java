@@ -22,7 +22,7 @@ public final class OrbitalCitadelDimension {
     public static final ResourceKey<Level> DIMENSION_KEY = ResourceKey.create(
             Registries.DIMENSION, DoomsdayHeroes.id("orbital_citadel"));
 
-    public static final Vec3 ARRIVAL_POS = new Vec3(0.5, OrbitalCitadelChunkGenerator.BASE_Y + 1.0, 34.5);
+    public static final Vec3 ARRIVAL_POS = new Vec3(0.5, NeoTokyoChunkGenerator.GROUND_Y + 2.0, 0.5);
 
     private OrbitalCitadelDimension() {}
 
@@ -34,12 +34,17 @@ public final class OrbitalCitadelDimension {
             player.displayClientMessage(Component.translatable("message.doomsdayheroes.citadel_missing"), true);
             return false;
         }
-        // Force arrival chunk generation so the safe landing balcony exists immediately
-        target.getChunk(0, 2);
+        // Force Shibuya Neon Crossing chunks to load so solid y=64 ground is guaranteed immediately
+        target.getChunk(0, 0);
+        target.getChunk(-1, 0);
+        target.getChunk(0, -1);
+        target.getChunk(-1, -1);
+        int safeY = NeoTokyoChunkGenerator.GROUND_Y + 2;
+        Vec3 dest = new Vec3(ARRIVAL_POS.x, safeY, ARRIVAL_POS.z);
         player.teleport(new TeleportTransition(
-                target, ARRIVAL_POS, Vec3.ZERO, 180.0F, -12.0F, TeleportTransition.DO_NOTHING));
+                target, dest, Vec3.ZERO, 180.0F, -8.0F, TeleportTransition.DO_NOTHING));
         player.resetFallDistance();
-        target.playSound(null, ARRIVAL_POS.x, ARRIVAL_POS.y, ARRIVAL_POS.z,
+        target.playSound(null, dest.x, dest.y, dest.z,
                 SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.15F);
         player.displayClientMessage(Component.translatable("message.doomsdayheroes.citadel_enter"), true);
         return true;

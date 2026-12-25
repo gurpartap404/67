@@ -39,6 +39,11 @@ public final class DoomCommands {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     return OrbitalCitadelDimension.teleportToCitadel(player) ? 1 : 0;
                                 }))
+                        .then(Commands.literal("japan")
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    return OrbitalCitadelDimension.teleportToCitadel(player) ? 1 : 0;
+                                }))
                         .then(Commands.literal("overworld")
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
