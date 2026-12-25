@@ -13,10 +13,12 @@ import com.example.doomsday.kit.ScarletWitchKit;
 import com.example.doomsday.kit.SpiderManKit;
 import com.example.doomsday.kit.ThingKit;
 import com.example.doomsday.kit.ThorKit;
+import com.example.doomsday.mission.MissionManager;
 import com.example.doomsday.network.ModNetworking;
 import com.example.doomsday.power.KitRegistry;
 import com.example.doomsday.power.PowerManager;
 import com.example.doomsday.world.OrbitalCitadelChunkGenerator;
+import com.example.doomsday.world.WorldEventManager;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -46,6 +48,8 @@ public class DoomsdayHeroes implements ModInitializer {
         ModItems.register();
         ModNetworking.register();
         PowerManager.register();
+        MissionManager.register();
+        WorldEventManager.register();
         DoomCommands.register();
     }
 }

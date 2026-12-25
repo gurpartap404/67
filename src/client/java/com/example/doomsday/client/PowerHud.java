@@ -109,9 +109,28 @@ final class PowerHud {
         float partial = delta.getGameTimeDeltaPartialTick(false);
         float time = uiTicks + partial;
 
+        // Minimalist top-center Open-World Compass Strip (cardinals + missions, crimes, terminals, bosses)
+        renderOpenWorldCompass(g, mc, time);
+
         // Always allow the suit-up/deactivation banner toast to finish animating
         if (bannerTicks > 0) {
             renderSuitUpBanner(g, mc, partial);
+        }
+
+        // Crisp Fisk-style Street Crime / Collectible alert banner
+        var ow = DoomsdayHeroesClient.openWorldState;
+        if (ow != null && ow.alertTicks() > 0 && !ow.alertBanner().isEmpty()) {
+            renderAlertBanner(g, mc, ow.alertBanner(), ow.crimeActive() ? ow.crimeAccentArgb() : ow.rankColorArgb(), time);
+        }
+
+        // Compact top-right Story Mode Mission Tracker (visible only while a mission is active)
+        if (DoomsdayHeroesClient.missionState != null && DoomsdayHeroesClient.missionState.active()) {
+            renderMissionTracker(g, mc, time);
+        }
+
+        // Minimalist Shard + Reputation micro-badge tucked cleanly top-left
+        if (ow != null) {
+            renderOpenWorldBadge(g, mc, ow);
         }
 
         var s = DoomsdayHeroesClient.state;
@@ -264,6 +283,161 @@ final class PowerHud {
                 HeroTheme.withAlpha(theme.secondary, 0.95F * alpha));
         g.drawCenteredString(mc.font, label, mid, by + 7,
                 HeroTheme.withAlpha(0xFFFFFFFF, alpha));
+    }
+
+    private static void renderMissionTracker(GuiGraphics g, Minecraft mc, float time) {
+        var ms = DoomsdayHeroesClient.missionState;
+        if (ms == null || !ms.active()) return;
+
+        int accent = ms.accentArgb();
+        int panelW = 152;
+        int panelH = 38;
+        int px = g.guiWidth() - panelW - 10;
+        int py = 10;
+
+        float pulse = 0.72F + 0.28F * Mth.sin(time * 0.16F);
+        drawBeveledPanel(g, px, py, panelW, panelH, 0xB8090F17, HeroTheme.withAlpha(accent, pulse));
+        g.fill(px + 2, py + 3, px + 4, py + panelH - 3, accent);
+
+        // Live distance marker to objective anchor
+        double dist = Math.sqrt(
+                Math.pow(mc.player.getX() - ms.targetX(), 2)
+                        + Math.pow(mc.player.getY() - ms.targetY(), 2)
+                        + Math.pow(mc.player.getZ() - ms.targetZ(), 2));
+        String distText = String.format("%.0fm", dist);
+
+        String title = ms.title();
+        int maxTitleW = panelW - mc.font.width(distText) - 18;
+        if (mc.font.width(title) > maxTitleW) {
+            title = mc.font.plainSubstrByWidth(title, Math.max(20, maxTitleW - 6)) + "..";
+        }
+        g.drawString(mc.font, title, px + 8, py + 4, 0xFFFFFFFF, true);
+        g.drawString(mc.font, distText, px + panelW - mc.font.width(distText) - 6, py + 4, accent, true);
+
+        String obj = ms.objective();
+        if (mc.font.width(obj) > panelW - 14) {
+            obj = mc.font.plainSubstrByWidth(obj, panelW - 20) + "..";
+        }
+        g.drawString(mc.font, obj, px + 8, py + 15, 0xFFCFD9E6, true);
+
+        // Wave / progress bar
+        float frac = ms.goal() > 0 ? (float) ms.progress() / (float) ms.goal() : 0.0F;
+        drawSlimBar(g, px + 8, py + 26, panelW - 16, 4, frac, accent, 0x88000000);
+
+        String meta = ms.maxWaves() > 1
+                ? "Wave " + ms.wave() + "/" + ms.maxWaves() + "  (" + ms.progress() + "/" + ms.goal() + ")"
+                : (ms.phase() > 1 ? "Phase " + ms.phase() : "Active Mission");
+        g.drawString(mc.font, meta, px + 8, py + 31, 0xFF8FA2B8, false);
+    }
+
+    private static void renderOpenWorldCompass(GuiGraphics g, Minecraft mc, float time) {
+        if (mc.player == null) return;
+        int cw = 196;
+        int ch = 16;
+        int cx = (g.guiWidth() - cw) / 2;
+        int cy = 6;
+        int midX = cx + cw / 2;
+
+        drawBeveledPanel(g, cx, cy, cw, ch, 0x90080D15, 0x80425268);
+        // Subtle center reticle tick
+        g.fill(midX, cy + 1, midX + 1, cy + ch - 1, 0x55FFFFFF);
+
+        float playerYaw = mc.player.getYRot();
+        // Cardinal directions: S=0, W=90, N=180, E=-90
+        drawCompassLabel(g, mc, midX, cy + 4, cw, playerYaw, 180.0F, "N", 0xFFE6F0FA);
+        drawCompassLabel(g, mc, midX, cy + 4, cw, playerYaw, -90.0F, "E", 0xFFAAB8C8);
+        drawCompassLabel(g, mc, midX, cy + 4, cw, playerYaw, 0.0F, "S", 0xFFAAB8C8);
+        drawCompassLabel(g, mc, midX, cy + 4, cw, playerYaw, 90.0F, "W", 0xFFAAB8C8);
+
+        double px = mc.player.getX();
+        double pz = mc.player.getZ();
+
+        // Active Mission waypoint (gold/mission accent diamond)
+        var ms = DoomsdayHeroesClient.missionState;
+        if (ms != null && ms.active()) {
+            drawCompassMarker(g, mc, midX, cy, cw, playerYaw, px, pz,
+                    ms.targetX(), ms.targetZ(), ms.accentArgb(), "◆", true);
+        }
+
+        // Dynamic Street Crime waypoint + unlocked Fast-Travel Terminals
+        var ow = DoomsdayHeroesClient.openWorldState;
+        if (ow != null) {
+            if (ow.crimeActive()) {
+                float pulse = 0.65F + 0.35F * Mth.sin(time * 0.45F);
+                int col = HeroTheme.withAlpha(ow.crimeAccentArgb(), pulse);
+                drawCompassMarker(g, mc, midX, cy, cw, playerYaw, px, pz,
+                        ow.crimeX(), ow.crimeZ(), col, "!", true);
+            }
+            for (var t : ow.terminals()) {
+                drawCompassMarker(g, mc, midX, cy, cw, playerYaw, px, pz,
+                        t.x(), t.z(), HeroTheme.withAlpha(t.accentArgb(), 0.9F), "●", false);
+            }
+        }
+
+        // Nearby Boss entities (Scarlet Witch / Doctor Doom)
+        if (mc.level != null) {
+            for (var e : mc.level.entitiesForRendering()) {
+                if (e instanceof com.example.doomsday.entity.ScarletWitchBoss) {
+                    drawCompassMarker(g, mc, midX, cy, cw, playerYaw, px, pz,
+                            e.getX(), e.getZ(), 0xFFFF2450, "☠", true);
+                } else if (e instanceof com.example.doomsday.entity.DoctorDoomBoss) {
+                    drawCompassMarker(g, mc, midX, cy, cw, playerYaw, px, pz,
+                            e.getX(), e.getZ(), 0xFF32FF72, "☠", true);
+                }
+            }
+        }
+    }
+
+    private static void drawCompassLabel(GuiGraphics g, Minecraft mc, int midX, int y, int cw,
+                                         float playerYaw, float targetYaw, String label, int color) {
+        float rel = Mth.wrapDegrees(targetYaw - playerYaw);
+        if (Math.abs(rel) > 84.0F) return;
+        int lx = midX + Math.round((rel / 90.0F) * (cw * 0.5F - 8));
+        g.drawCenteredString(mc.font, label, lx, y, color);
+    }
+
+    private static void drawCompassMarker(GuiGraphics g, Minecraft mc, int midX, int cy, int cw,
+                                          float playerYaw, double px, double pz,
+                                          double tx, double tz, int color, String glyph, boolean showDist) {
+        double dx = tx - px;
+        double dz = tz - pz;
+        double dist = Math.sqrt(dx * dx + dz * dz);
+        float targetYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float rel = Mth.wrapDegrees(targetYaw - playerYaw);
+        float clamped = Mth.clamp(rel, -86.0F, 86.0F);
+        int mx = midX + Math.round((clamped / 90.0F) * (cw * 0.5F - 8));
+
+        g.fill(mx - 1, cy + 1, mx + 2, cy + 3, color);
+        g.drawCenteredString(mc.font, glyph, mx, cy + 4, color);
+        if (showDist && Math.abs(rel) <= 55.0F && dist >= 4.0) {
+            String dText = String.format("%.0fm", dist);
+            g.drawCenteredString(mc.font, dText, mx, cy + 18, color);
+        }
+    }
+
+    private static void renderAlertBanner(GuiGraphics g, Minecraft mc, String text, int accent, float time) {
+        int bw = Math.max(150, mc.font.width(text) + 22);
+        int bh = 16;
+        int bx = (g.guiWidth() - bw) / 2;
+        int by = bannerTicks > 0 ? 59 : 32;
+        float pulse = 0.72F + 0.28F * Mth.sin(time * 0.42F);
+        drawBeveledPanel(g, bx, by, bw, bh, 0xCC0D121B, HeroTheme.withAlpha(accent, pulse));
+        g.fill(bx + 2, by + 2, bx + 4, by + bh - 2, accent);
+        g.drawCenteredString(mc.font, text, bx + bw / 2 + 2, by + 4, 0xFFFFFFFF);
+    }
+
+    private static void renderOpenWorldBadge(GuiGraphics g, Minecraft mc,
+                                             com.example.doomsday.network.SyncOpenWorldS2C ow) {
+        int shards = Integer.bitCount(ow.collectedShardsMask() & 0xFFFF);
+        String line1 = ow.rankName();
+        String line2 = "Shards: " + shards + "/16  •  Rep " + (ow.reputation() >= 0 ? "+" : "") + ow.reputation();
+        int bw = Math.max(96, Math.max(mc.font.width(line1), mc.font.width(line2)) + 14);
+        int x = 10;
+        int y = 10;
+        drawBeveledPanel(g, x, y, bw, 24, 0xA8090F17, HeroTheme.withAlpha(ow.rankColorArgb(), 0.75F));
+        g.fill(x + 2, y + 3, x + 4, y + 21, ow.rankColorArgb());
+        g.drawString(mc.font, line1, x + 8, y + 3, ow.rankColorArgb(), true);
+        g.drawString(mc.font, line2, x + 8, y + 13, 0xFFD8E4F0, false);
     }
 
     static void drawBeveledPanel(GuiGraphics g, int x, int y, int w, int h, int bg, int border) {

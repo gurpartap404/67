@@ -16,6 +16,12 @@
   "item.doomsdayheroes.citadel_portal_key": "Citadel Portal Key",
 
   "entity.doomsdayheroes.scarlet_witch_boss": "Scarlet Witch",
+  "entity.doomsdayheroes.doctor_doom_boss": "Doctor Doom",
+  "entity.doomsdayheroes.city_civilian": "Neo-Tokyo Citizen",
+  "entity.doomsdayheroes.doombot": "Doombot Unit",
+  "entity.doomsdayheroes.drone_striker": "Drone Striker",
+  "entity.doomsdayheroes.transit_terminal": "Fast-Travel Terminal",
+  "entity.doomsdayheroes.infinity_shard": "Infinity Shard",
 
   "kit.doomsdayheroes.thor": "Thor",
   "kit.doomsdayheroes.doom": "Doctor Doom",
@@ -83,10 +89,14 @@
   "key.doomsdayheroes.tertiary": "Tertiary Ability (V)",
   "key.doomsdayheroes.quaternary": "Ultimate Ability (C)",
   "key.doomsdayheroes.menu": "Power Menu (K)",
+  "key.doomsdayheroes.story_menu": "Story Missions (M)",
 
   "screen.doomsdayheroes.powers": "Powers",
   "screen.doomsdayheroes.off": "Powers Off",
   "screen.doomsdayheroes.controls": "R: Primary  |  G: Secondary  |  V: Tertiary  |  C: Ultimate",
+  "screen.doomsdayheroes.story": "Story Mode Missions",
+  "screen.doomsdayheroes.abandon_mission": "Abandon Active Mission",
+  "screen.doomsdayheroes.fast_travel": "District Fast Travel",
 
   "message.doomsdayheroes.no_kit": "You have no active power",
   "message.doomsdayheroes.empty_slot": "No ability in this slot",
@@ -115,5 +125,6 @@
   "message.doomsdayheroes.citadel_enter": "Entering Orbital Citadel",
   "message.doomsdayheroes.citadel_leave": "Returning to Overworld",
   "message.doomsdayheroes.citadel_missing": "Orbital Citadel dimension not loaded!",
-  "message.doomsdayheroes.boss_spawned": "Scarlet Witch has arrived!"
+  "message.doomsdayheroes.boss_spawned": "Scarlet Witch has arrived!",
+  "message.doomsdayheroes.doom_boss_spawned": "Doctor Doom has arrived!"
 }

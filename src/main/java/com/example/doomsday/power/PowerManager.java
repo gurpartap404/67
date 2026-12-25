@@ -118,6 +118,9 @@ public final class PowerManager {
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (!world.isClientSide() && player instanceof ServerPlayer sp && entity instanceof LivingEntity target) {
+                if (target instanceof com.example.doomsday.entity.CityCivilianEntity) {
+                    com.example.doomsday.world.WorldEventManager.onCivilianAttacked(sp);
+                }
                 HeroKit kit = KitRegistry.get(data(sp).active);
                 if (kit instanceof SpiderManKit spider) {
                     spider.onMeleeAttack(sp, target);
@@ -334,6 +337,13 @@ public final class PowerManager {
         d.cooldowns.replaceAll((id, ticks) -> ticks - 1);
         d.cooldowns.values().removeIf(ticks -> ticks <= 0);
         if (player.tickCount % 4 == 0 && d.energy < PowerData.MAX) d.energy++;       // 5 per second
+        int shardBonus = com.example.doomsday.world.WorldEventManager.bonusEnergyRegen(player);
+        if (shardBonus > 0 && d.energy < PowerData.MAX) {
+            int interval = shardBonus >= 2 ? 6 : 12;
+            if (player.tickCount % interval == 0) {
+                d.energy = Math.min(PowerData.MAX, d.energy + 1);
+            }
+        }
         if (player.tickCount % 10 == 0 && d.instability > 0) d.instability--;       // 2 per second
 
         HeroKit kit = KitRegistry.get(d.active);

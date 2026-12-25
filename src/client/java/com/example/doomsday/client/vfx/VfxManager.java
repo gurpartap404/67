@@ -468,6 +468,34 @@ public final class VfxManager {
                 VfxGeometry.drawFlareStar(vc, mat, camPos, fx.p1, fx.radius * 0.65F * fade, 255, 255, 255,
                         VfxGeometry.clampAlpha(0.9F * fade));
             }
+            case BEACON_PING -> {
+                float fade = edgeFade(p, 0.08F, 0.25F);
+                float pulse = 0.72F + 0.28F * (float) Math.sin(time * 0.45F);
+                Vec3 top = fx.p1.add(0, Math.max(28.0, fx.p2.y - fx.p1.y), 0);
+                float w = Math.max(0.22F, fx.radius);
+                VfxGeometry.drawCrossBeam(vc, mat, camPos, fx.p1, top, w * 1.4F,
+                        cr, cg, cb, VfxGeometry.clampAlpha(0.32F * fade * pulse), true);
+                VfxGeometry.drawCrossBeam(vc, mat, camPos, fx.p1, top, w * 0.42F,
+                        255, 255, 255, VfxGeometry.clampAlpha(0.62F * fade * pulse), true);
+                float ringR = 1.6F + 2.8F * easeOut((time * 0.08F) % 1.0F);
+                VfxGeometry.drawFlatAndVerticalRing(vc, mat, camPos, fx.p1.add(0, 0.16, 0),
+                        ringR, 0.18F, 0.75F * fade, 22,
+                        cr, cg, cb, VfxGeometry.clampAlpha(0.82F * fade));
+            }
+            case SKY_TRAFFIC_STREAK -> {
+                float fade = edgeFade(p, 0.12F, 0.18F);
+                Vec3 diff = fx.p2.subtract(fx.p1);
+                Vec3 head = fx.p1.add(diff.scale(p));
+                double tailT = Math.max(0.0, p - 0.18);
+                Vec3 tail = fx.p1.add(diff.scale(tailT));
+                float w = Math.max(0.16F, fx.radius);
+                VfxGeometry.drawTaperedCrossBeam(vc, mat, camPos, head, tail,
+                        w, 0.02F,
+                        255, 255, 255, VfxGeometry.clampAlpha(0.92F * fade),
+                        cr, cg, cb, VfxGeometry.clampAlpha(0.05F * fade), true);
+                VfxGeometry.drawFlareStar(vc, mat, camPos, head, w * 2.4F, 240, 252, 255,
+                        VfxGeometry.clampAlpha(0.85F * fade));
+            }
             case SCREEN_SHAKE -> {}
         }
     }

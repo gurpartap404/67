@@ -42,7 +42,11 @@ public enum VfxType {
     /** Crisp radial spark burst at (x1,y1,z1) with ARGB color. */
     IMPACT_SPARK_BURST,
     /** Pure camera screen shake impulse without extra geometry. */
-    SCREEN_SHAKE;
+    SCREEN_SHAKE,
+    /** Tall vertical glowing crime/waypoint beacon pillar with pulsing ground ring at (x1,y1,z1). */
+    BEACON_PING,
+    /** Lightweight ambient skyline ship/traffic light streak gliding from (x1,y1,z1) to (x2,y2,z2). */
+    SKY_TRAFFIC_STREAK;
 
     private static final VfxType[] VALUES = values();
 

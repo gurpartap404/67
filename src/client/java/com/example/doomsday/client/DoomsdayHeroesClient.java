@@ -1,6 +1,7 @@
 package com.example.doomsday.client;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.client.render.InfinityShardRenderer;
 import com.example.doomsday.client.render.ThrownVibraniumShieldRenderer;
 import com.example.doomsday.client.vfx.ContinuousBeamRenderer;
 import com.example.doomsday.client.vfx.ScreenShakeState;
@@ -18,8 +19,11 @@ import com.example.doomsday.kit.ThingKit;
 import com.example.doomsday.kit.ThorKit;
 import com.example.doomsday.network.BeamStateC2S;
 import com.example.doomsday.network.BeamStateS2C;
+import com.example.doomsday.network.OpenFastTravelS2C;
 import com.example.doomsday.network.SpawnVfxS2C;
 import com.example.doomsday.network.SyncHeroSuitS2C;
+import com.example.doomsday.network.SyncMissionS2C;
+import com.example.doomsday.network.SyncOpenWorldS2C;
 import com.example.doomsday.network.SyncPowerS2C;
 import com.example.doomsday.network.SyncSkinVariantS2C;
 import com.example.doomsday.network.UseAbilityC2S;
@@ -33,8 +37,11 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.EvokerRenderer;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.entity.VillagerRenderer;
 import net.minecraft.client.renderer.entity.WitchRenderer;
+import net.minecraft.client.renderer.entity.ZombieRenderer;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
@@ -50,6 +57,10 @@ import java.util.Optional;
 public class DoomsdayHeroesClient implements ClientModInitializer {
     /** Latest state from the server, or null. */
     static SyncPowerS2C state;
+    /** Latest Story Mode mission tracker state from server, or null. */
+    static SyncMissionS2C missionState;
+    /** Latest open-world sandbox state (reputation, shards, crimes, terminals) from server, or null. */
+    static SyncOpenWorldS2C openWorldState;
     private static final Map<Integer, Identifier> REMOTE_SUITS = new HashMap<>();
     private static final Map<Integer, String> SKIN_VARIANTS = new HashMap<>();
     private static final Map<Identifier, Optional<ClientAsset.ResourceTexture>> SKIN_CACHE = new HashMap<>();
@@ -272,6 +283,7 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
                 triggerAbilityAnim(client, AbilitySlot.QUATERNARY);
             }
             while (ModKeys.MENU.consumeClick()) client.setScreen(new PowerMenuScreen());
+            while (ModKeys.STORY_MENU.consumeClick()) client.setScreen(new StoryMenuScreen());
         });
 
         ClientPlayNetworking.registerGlobalReceiver(SyncPowerS2C.TYPE, (payload, context) -> {
@@ -298,8 +310,14 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
                 SKIN_VARIANTS.put(payload.entityId(), payload.variant());
             }
         });
+        ClientPlayNetworking.registerGlobalReceiver(SyncMissionS2C.TYPE, (payload, context) -> missionState = payload);
+        ClientPlayNetworking.registerGlobalReceiver(SyncOpenWorldS2C.TYPE, (payload, context) -> openWorldState = payload);
+        ClientPlayNetworking.registerGlobalReceiver(OpenFastTravelS2C.TYPE, (payload, context) ->
+                context.client().execute(() -> context.client().setScreen(new FastTravelScreen(payload))));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             state = null;
+            missionState = null;
+            openWorldState = null;
             REMOTE_SUITS.clear();
             SKIN_VARIANTS.clear();
             SKIN_CACHE.clear();
@@ -319,5 +337,17 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
                 ThrownVibraniumShieldRenderer::new);
         EntityRendererRegistry.register(ModEntities.SCARLET_WITCH_BOSS,
                 WitchRenderer::new);
+        EntityRendererRegistry.register(ModEntities.CITY_CIVILIAN,
+                VillagerRenderer::new);
+        EntityRendererRegistry.register(ModEntities.DOOMBOT,
+                ZombieRenderer::new);
+        EntityRendererRegistry.register(ModEntities.DRONE_STRIKER,
+                ZombieRenderer::new);
+        EntityRendererRegistry.register(ModEntities.DOCTOR_DOOM_BOSS,
+                EvokerRenderer::new);
+        EntityRendererRegistry.register(ModEntities.TRANSIT_TERMINAL,
+                VillagerRenderer::new);
+        EntityRendererRegistry.register(ModEntities.INFINITY_SHARD,
+                InfinityShardRenderer::new);
     }
 }
