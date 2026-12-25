@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SWS",
+    "RDR",
+    "SBS"
+  ],
+  "key": {
+    "S": "minecraft:string",
+    "W": "minecraft:cobweb",
+    "R": "minecraft:redstone",
+    "D": "minecraft:iron_ingot",
+    "B": "minecraft:lapis_lazuli"
+  },
+  "result": {
+    "id": "doomsdayheroes:web_shooter_core",
+    "count": 1
+  }
+}

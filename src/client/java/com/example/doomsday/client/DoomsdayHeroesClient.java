@@ -12,6 +12,8 @@ import com.example.doomsday.kit.DoomKit;
 import com.example.doomsday.kit.HumanTorchKit;
 import com.example.doomsday.kit.InvisibleWomanKit;
 import com.example.doomsday.kit.IronManKit;
+import com.example.doomsday.kit.ScarletWitchKit;
+import com.example.doomsday.kit.SpiderManKit;
 import com.example.doomsday.kit.ThingKit;
 import com.example.doomsday.kit.ThorKit;
 import com.example.doomsday.network.BeamStateC2S;
@@ -19,6 +21,7 @@ import com.example.doomsday.network.BeamStateS2C;
 import com.example.doomsday.network.SpawnVfxS2C;
 import com.example.doomsday.network.SyncHeroSuitS2C;
 import com.example.doomsday.network.SyncPowerS2C;
+import com.example.doomsday.network.SyncSkinVariantS2C;
 import com.example.doomsday.network.UseAbilityC2S;
 import com.example.doomsday.power.AbilitySlot;
 import net.fabricmc.api.ClientModInitializer;
@@ -31,6 +34,7 @@ import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.entity.WitchRenderer;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
@@ -47,6 +51,7 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
     /** Latest state from the server, or null. */
     static SyncPowerS2C state;
     private static final Map<Integer, Identifier> REMOTE_SUITS = new HashMap<>();
+    private static final Map<Integer, String> SKIN_VARIANTS = new HashMap<>();
     private static final Map<Identifier, Optional<ClientAsset.ResourceTexture>> SKIN_CACHE = new HashMap<>();
     private static ResourceManager lastResourceManager;
     private static boolean primaryBeamHeld = false;
@@ -71,7 +76,7 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
     static boolean isRapidPrimaryActive() {
         if (state == null) return false;
         Identifier active = state.active().orElse(null);
-        return DoomKit.ID.equals(active) || IronManKit.ID.equals(active);
+        return DoomKit.ID.equals(active) || IronManKit.ID.equals(active) || ScarletWitchKit.ID.equals(active);
     }
 
     /** Returns the active hero kit ID for any client player (local or remote). */
@@ -85,22 +90,36 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
     }
 
     /**
+     * Resolves an active alternate skin variant (e.g. spider_man_black_eyes.png) if set
+     * by SyncSkinVariantS2C and present in assets/doomsdayheroes/textures/entity/skins/.
+     */
+    public static ClientAsset.ResourceTexture resolveSkinVariantAsset(AbstractClientPlayer player) {
+        String variant = SKIN_VARIANTS.get(player.getId());
+        if (variant == null || variant.isEmpty()) return null;
+        return resolveSkinByName(variant);
+    }
+
+    /**
      * Resolves a real 64x64 player skin at assets/doomsdayheroes/textures/entity/skins/<hero>.png.
      * Returns null safely if the PNG file has not been dropped in yet, so vanilla skin is kept.
      */
     public static ClientAsset.ResourceTexture resolveHeroSkinAsset(Identifier kitId) {
+        return resolveSkinByName(kitId.getPath());
+    }
+
+    private static ClientAsset.ResourceTexture resolveSkinByName(String name) {
         Minecraft mc = Minecraft.getInstance();
         ResourceManager rm = mc.getResourceManager();
         if (rm != lastResourceManager) {
             SKIN_CACHE.clear();
             lastResourceManager = rm;
         }
-        return SKIN_CACHE.computeIfAbsent(kitId, id -> {
-            String hero = id.getPath();
-            Identifier pngPath = DoomsdayHeroes.id("textures/entity/skins/" + hero + ".png");
+        Identifier key = DoomsdayHeroes.id("skin/" + name);
+        return SKIN_CACHE.computeIfAbsent(key, k -> {
+            Identifier pngPath = DoomsdayHeroes.id("textures/entity/skins/" + name + ".png");
             if (rm.getResource(pngPath).isPresent()) {
                 // ResourceTexture(id) automatically maps to textures/<path>.png in 1.21.9+
-                return Optional.of(new ClientAsset.ResourceTexture(DoomsdayHeroes.id("entity/skins/" + hero)));
+                return Optional.of(new ClientAsset.ResourceTexture(DoomsdayHeroes.id("entity/skins/" + name)));
             }
             return Optional.empty();
         }).orElse(null);
@@ -115,9 +134,14 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
                 if (DoomKit.ID.equals(kit)) {
                     HeroHandAnimState.trigger(HeroHandAnimState.AnimType.BEAM, 6, 0.75F);
                     spawnMuzzleFlash(client, true);
+                } else if (ScarletWitchKit.ID.equals(kit)) {
+                    HeroHandAnimState.trigger(HeroHandAnimState.AnimType.BEAM, 6, 0.85F);
+                    spawnCrimsonMuzzleFlash(client);
                 } else if (IronManKit.ID.equals(kit)) {
                     HeroHandAnimState.trigger(HeroHandAnimState.AnimType.BEAM, 6, 0.8F);
                     spawnMuzzleFlash(client, false);
+                } else if (SpiderManKit.ID.equals(kit)) {
+                    HeroHandAnimState.trigger(HeroHandAnimState.AnimType.THROW, 9, 0.35F);
                 } else if (ThingKit.ID.equals(kit)) {
                     HeroHandAnimState.trigger(HeroHandAnimState.AnimType.SLAM, 14, 0.85F);
                 } else if (ThorKit.ID.equals(kit)) {
@@ -131,10 +155,14 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
                     HeroHandAnimState.trigger(HeroHandAnimState.AnimType.SLAM, 18, 1.0F);
                 } else if (DoomKit.ID.equals(kit)) {
                     HeroHandAnimState.trigger(HeroHandAnimState.AnimType.GUARD, 12, 0.2F);
+                } else if (ScarletWitchKit.ID.equals(kit)) {
+                    HeroHandAnimState.trigger(HeroHandAnimState.AnimType.SLAM, 16, 0.75F);
+                } else if (SpiderManKit.ID.equals(kit)) {
+                    HeroHandAnimState.trigger(HeroHandAnimState.AnimType.THROW, 10, 0.35F);
                 }
             }
             case TERTIARY -> {
-                if (InvisibleWomanKit.ID.equals(kit)) {
+                if (InvisibleWomanKit.ID.equals(kit) || ScarletWitchKit.ID.equals(kit)) {
                     HeroHandAnimState.trigger(HeroHandAnimState.AnimType.GUARD, 14, 0.25F);
                 } else if (CaptainAmericaKit.ID.equals(kit)) {
                     HeroHandAnimState.trigger(HeroHandAnimState.AnimType.SLAM, 16, 0.8F);
@@ -144,7 +172,7 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
                 if (IronManKit.ID.equals(kit)) {
                     HeroHandAnimState.trigger(HeroHandAnimState.AnimType.BEAM, 14, 1.1F);
                     spawnMuzzleFlash(client, false);
-                } else if (ThingKit.ID.equals(kit) || HumanTorchKit.ID.equals(kit)) {
+                } else if (ThingKit.ID.equals(kit) || HumanTorchKit.ID.equals(kit) || ScarletWitchKit.ID.equals(kit)) {
                     HeroHandAnimState.trigger(HeroHandAnimState.AnimType.SLAM, 18, 1.15F);
                 } else if (ThorKit.ID.equals(kit) || DoomKit.ID.equals(kit)) {
                     HeroHandAnimState.trigger(HeroHandAnimState.AnimType.BEAM, 14, 1.0F);
@@ -152,6 +180,16 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
                 }
             }
         }
+    }
+
+    private static void spawnCrimsonMuzzleFlash(Minecraft client) {
+        if (client.level == null || client.player == null) return;
+        Vec3 look = client.player.getLookAngle().normalize();
+        Vec3 right = look.cross(new Vec3(0, 1, 0));
+        if (right.lengthSqr() > 1.0E-4) right = right.normalize();
+        Vec3 p = client.player.getEyePosition().add(look.scale(0.95)).add(right.scale(0.28)).subtract(0, 0.18, 0);
+        client.level.addParticle(ParticleTypes.CRIMSON_SPORE, p.x, p.y, p.z, look.x * 0.08, look.y * 0.08, look.z * 0.08);
+        client.level.addParticle(ParticleTypes.WITCH, p.x, p.y, p.z, look.x * 0.1, look.y * 0.1, look.z * 0.1);
     }
 
     private static void spawnMuzzleFlash(Minecraft client, boolean eldritchGreen) {
@@ -253,9 +291,17 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
         });
         ClientPlayNetworking.registerGlobalReceiver(SpawnVfxS2C.TYPE, (payload, context) -> VfxManager.spawn(payload));
         ClientPlayNetworking.registerGlobalReceiver(BeamStateS2C.TYPE, (payload, context) -> ContinuousBeamRenderer.handlePacket(payload));
+        ClientPlayNetworking.registerGlobalReceiver(SyncSkinVariantS2C.TYPE, (payload, context) -> {
+            if (payload.variant().isEmpty()) {
+                SKIN_VARIANTS.remove(payload.entityId());
+            } else {
+                SKIN_VARIANTS.put(payload.entityId(), payload.variant());
+            }
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             state = null;
             REMOTE_SUITS.clear();
+            SKIN_VARIANTS.clear();
             SKIN_CACHE.clear();
             lastResourceManager = null;
             primaryBeamHeld = false;
@@ -271,5 +317,7 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
                 ctx -> new ThrownItemRenderer<>(ctx, 1.35F, true));
         EntityRendererRegistry.register(ModEntities.THROWN_VIBRANIUM_SHIELD,
                 ThrownVibraniumShieldRenderer::new);
+        EntityRendererRegistry.register(ModEntities.SCARLET_WITCH_BOSS,
+                WitchRenderer::new);
     }
 }

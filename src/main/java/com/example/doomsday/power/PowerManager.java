@@ -5,16 +5,20 @@ import com.example.doomsday.item.ModItems;
 import com.example.doomsday.kit.DoomKit;
 import com.example.doomsday.kit.HumanTorchKit;
 import com.example.doomsday.kit.IronManKit;
+import com.example.doomsday.kit.ScarletWitchKit;
+import com.example.doomsday.kit.SpiderManKit;
 import com.example.doomsday.kit.ThorKit;
 import com.example.doomsday.network.SpawnVfxS2C;
 import com.example.doomsday.network.SyncHeroSuitS2C;
 import com.example.doomsday.network.SyncPowerS2C;
+import com.example.doomsday.network.SyncSkinVariantS2C;
 import com.example.doomsday.network.VfxType;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.particles.ParticleTypes;
@@ -24,9 +28,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -74,6 +80,7 @@ public final class PowerManager {
             if (kit != null) kit.onRemove(player);
             disableFlight(player);
             broadcastHeroSuit(player, null);
+            SyncSkinVariantS2C.broadcast(player, "");
             LAST_SENT.remove(player.getUUID());
         });
 
@@ -84,6 +91,7 @@ public final class PowerManager {
             if (kit != null) kit.onRemove(oldPlayer);
             disableFlight(oldPlayer);
             broadcastHeroSuit(oldPlayer, null);
+            SyncSkinVariantS2C.broadcast(oldPlayer, "");
             if (!alive) { // a real death, not returning from the End
                 d.energy = PowerData.MAX;
                 d.instability = 0;
@@ -106,6 +114,16 @@ public final class PowerManager {
             if (!(entity instanceof ServerPlayer player)) return;
             HeroKit kit = KitRegistry.get(data(player).active);
             if (kit != null) kit.afterDamage(player, source, baseDamage, damageTaken, blocked);
+        });
+
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (!world.isClientSide() && player instanceof ServerPlayer sp && entity instanceof LivingEntity target) {
+                HeroKit kit = KitRegistry.get(data(sp).active);
+                if (kit instanceof SpiderManKit spider) {
+                    spider.onMeleeAttack(sp, target);
+                }
+            }
+            return InteractionResult.PASS;
         });
     }
 
@@ -168,6 +186,8 @@ public final class PowerManager {
             case "invisible_woman" -> 0xFF9AF2FF;
             case "mr_fantastic" -> 0xFF4B9EFF;
             case "the_thing" -> 0xFFFF962B;
+            case "spider_man" -> 0xFFE62429;
+            case "scarlet_witch" -> 0xFFFF1F4B;
             default -> 0xFFFFFFFF;
         };
     }
@@ -196,14 +216,17 @@ public final class PowerManager {
         if (!player.isAlive()) return false;
         Identifier active = data(player).active;
         if (ThorKit.ID.equals(active) || DoomKit.ID.equals(active)
-                || HumanTorchKit.ID.equals(active) || IronManKit.ID.equals(active)) return true;
+                || HumanTorchKit.ID.equals(active) || IronManKit.ID.equals(active)
+                || ScarletWitchKit.ID.equals(active)) return true;
         if (isWearingDoomArmor(player)) return true;
         return player.getMainHandItem().is(ModItems.STORMBREAKER_SHARD)
                 || player.getOffhandItem().is(ModItems.STORMBREAKER_SHARD)
                 || player.getMainHandItem().is(ModItems.SOLAR_FLARE)
                 || player.getOffhandItem().is(ModItems.SOLAR_FLARE)
                 || player.getMainHandItem().is(ModItems.NANOTECH_NODE)
-                || player.getOffhandItem().is(ModItems.NANOTECH_NODE);
+                || player.getOffhandItem().is(ModItems.NANOTECH_NODE)
+                || player.getMainHandItem().is(ModItems.CHAOS_PRISM)
+                || player.getOffhandItem().is(ModItems.CHAOS_PRISM);
     }
 
     public static boolean isWearingDoomArmor(ServerPlayer player) {
@@ -336,10 +359,13 @@ public final class PowerManager {
                 || player.getMainHandItem().is(ModItems.SOLAR_FLARE)
                 || player.getOffhandItem().is(ModItems.SOLAR_FLARE);
         boolean doomVisual = DoomKit.ID.equals(active) || isWearingDoomArmor(player);
+        boolean scarletVisual = ScarletWitchKit.ID.equals(active)
+                || player.getMainHandItem().is(ModItems.CHAOS_PRISM)
+                || player.getOffhandItem().is(ModItems.CHAOS_PRISM);
         boolean thorVisual = ThorKit.ID.equals(active)
                 || player.getMainHandItem().is(ModItems.STORMBREAKER_SHARD)
                 || player.getOffhandItem().is(ModItems.STORMBREAKER_SHARD);
-        if (!ironVisual && !torchVisual && !doomVisual && !thorVisual) return;
+        if (!ironVisual && !torchVisual && !doomVisual && !scarletVisual && !thorVisual) return;
 
         ServerLevel level = player.level();
         double x = player.getX();
@@ -365,6 +391,13 @@ public final class PowerManager {
             level.sendParticles(ParticleTypes.FLAME, x - rightX, y + 0.9, z - rightZ, fast ? 3 : 1, 0.1, 0.08, 0.1, 0.02);
             if (player.tickCount % 4 == 0) {
                 level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y + 0.15, z, 2, 0.22, 0.1, 0.22, 0.03);
+            }
+        } else if (scarletVisual) {
+            level.sendParticles(ParticleTypes.CRIMSON_SPORE, x, y, z, fast ? 6 : 4, 0.30, 0.12, 0.30, 0.02);
+            level.sendParticles(ParticleTypes.CRIMSON_SPORE, x + rightX, y + 0.9, z + rightZ, fast ? 2 : 1, 0.08, 0.08, 0.08, 0.01);
+            level.sendParticles(ParticleTypes.CRIMSON_SPORE, x - rightX, y + 0.9, z - rightZ, fast ? 2 : 1, 0.08, 0.08, 0.08, 0.01);
+            if (player.tickCount % 4 == 0) {
+                level.sendParticles(ParticleTypes.WITCH, x, y + 0.15, z, 2, 0.22, 0.1, 0.22, 0.02);
             }
         } else if (doomVisual) {
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y - 0.05, z, fast ? 3 : 2, 0.28, 0.08, 0.28, 0.02);

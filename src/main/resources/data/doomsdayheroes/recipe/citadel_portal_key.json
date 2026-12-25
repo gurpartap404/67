@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IPI",
+    "PSP",
+    "IEI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "P": "minecraft:prismarine_shard",
+    "S": "minecraft:ender_pearl",
+    "E": "minecraft:sea_lantern"
+  },
+  "result": {
+    "id": "doomsdayheroes:citadel_portal_key",
+    "count": 1
+  }
+}

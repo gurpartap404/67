@@ -1,5 +1,6 @@
 package com.example.doomsday;
 
+import com.example.doomsday.command.DoomCommands;
 import com.example.doomsday.entity.ModEntities;
 import com.example.doomsday.item.ModItems;
 import com.example.doomsday.kit.CaptainAmericaKit;
@@ -8,12 +9,17 @@ import com.example.doomsday.kit.HumanTorchKit;
 import com.example.doomsday.kit.InvisibleWomanKit;
 import com.example.doomsday.kit.IronManKit;
 import com.example.doomsday.kit.MrFantasticKit;
+import com.example.doomsday.kit.ScarletWitchKit;
+import com.example.doomsday.kit.SpiderManKit;
 import com.example.doomsday.kit.ThingKit;
 import com.example.doomsday.kit.ThorKit;
 import com.example.doomsday.network.ModNetworking;
 import com.example.doomsday.power.KitRegistry;
 import com.example.doomsday.power.PowerManager;
+import com.example.doomsday.world.OrbitalCitadelChunkGenerator;
 import net.fabricmc.api.ModInitializer;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 
 public class DoomsdayHeroes implements ModInitializer {
@@ -33,9 +39,13 @@ public class DoomsdayHeroes implements ModInitializer {
         KitRegistry.register(new ThingKit());
         KitRegistry.register(new IronManKit());
         KitRegistry.register(new CaptainAmericaKit());
+        KitRegistry.register(new SpiderManKit());
+        KitRegistry.register(new ScarletWitchKit());
+        Registry.register(BuiltInRegistries.CHUNK_GENERATOR, id("orbital_citadel"), OrbitalCitadelChunkGenerator.CODEC);
         ModEntities.register();
         ModItems.register();
         ModNetworking.register();
         PowerManager.register();
+        DoomCommands.register();
     }
 }

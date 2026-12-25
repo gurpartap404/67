@@ -83,6 +83,16 @@ final class HeroTheme {
             "ability.doomsdayheroes.thing_slam", "ability.doomsdayheroes.thing_charge",
             "ability.doomsdayheroes.thing_unbreakable", "ability.doomsdayheroes.thing_earthquake");
 
+    private static final HeroTheme SPIDER_MAN = new HeroTheme(
+            0xFFE62429, 0xFF2B6BFF, 0xCC1E0A0E, "SM",
+            "ability.doomsdayheroes.spider_web_zip", "ability.doomsdayheroes.spider_web_snare",
+            "ability.doomsdayheroes.spider_sense_dodge", "ability.doomsdayheroes.spider_black_eye_surge");
+
+    private static final HeroTheme SCARLET_WITCH = new HeroTheme(
+            0xFFFF1F4B, 0xFFFF8DA1, 0xCC24060E, "SW",
+            "ability.doomsdayheroes.scarlet_chaos_beam", "ability.doomsdayheroes.scarlet_telekinetic_slam",
+            "ability.doomsdayheroes.scarlet_hex_shield", "ability.doomsdayheroes.scarlet_reality_collapse");
+
     static HeroTheme of(Identifier kitId) {
         if (kitId == null) return DEFAULT;
         return switch (kitId.getPath()) {
@@ -94,6 +104,8 @@ final class HeroTheme {
             case "invisible_woman" -> INVISIBLE;
             case "mr_fantastic" -> FANTASTIC;
             case "the_thing" -> THING;
+            case "spider_man" -> SPIDER_MAN;
+            case "scarlet_witch" -> SCARLET_WITCH;
             default -> DEFAULT;
         };
     }

@@ -134,6 +134,7 @@ public final class ContinuousBeamRenderer {
             float pulse = 0.90F + 0.14F * (float) Math.sin(time * 2.4F);
             float baseW = (isChestUltimate ? 0.34F : 0.15F) * fadeIn * pulse;
             boolean isGreenDoom = cg > cr + 60 && cg > cb + 40;
+            boolean isCrimsonChaos = cr > cg + 80 && cr > cb + 40;
             boolean isLightningUlt = isChestUltimate && cb > cr + 40 && cg > cr + 30 && cr < 100 && beam.colorHex == 0xFF4CC4FF;
 
             // Layer 1: Wide outer colored glow halo
@@ -155,6 +156,13 @@ public final class ContinuousBeamRenderer {
                 VfxGeometry.drawHelix(glowVc, mat, camPos, start, end,
                         baseW * 1.85F, baseW * 0.22F, 5.0F, -time * 1.05F + (float) Math.PI, 28,
                         195, 255, 205, VfxGeometry.clampAlpha(0.75F * fadeIn));
+            } else if (isCrimsonChaos) {
+                VfxGeometry.drawHelix(glowVc, mat, camPos, start, end,
+                        baseW * 2.3F, baseW * 0.30F, 5.5F, time * 1.1F, 28,
+                        255, 36, 78, VfxGeometry.clampAlpha(0.90F * fadeIn));
+                VfxGeometry.drawHelix(glowVc, mat, camPos, start, end,
+                        baseW * 1.9F, baseW * 0.22F, 5.5F, -time * 1.25F + (float) Math.PI, 28,
+                        255, 190, 205, VfxGeometry.clampAlpha(0.78F * fadeIn));
             } else if (isLightningUlt) {
                 renderWrappingArcs(glowVc, mat, camPos, start, end, baseW, time, cr, cg, cb, fadeIn);
             } else {

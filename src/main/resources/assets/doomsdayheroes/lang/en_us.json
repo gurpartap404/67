@@ -11,6 +11,11 @@
   "item.doomsdayheroes.nanotech_node": "Nanotech Node",
   "item.doomsdayheroes.super_soldier_serum": "Super Soldier Serum",
   "item.doomsdayheroes.vibranium_shield": "Vibranium Shield",
+  "item.doomsdayheroes.web_shooter_core": "Web-Shooter Core",
+  "item.doomsdayheroes.chaos_prism": "Chaos Prism",
+  "item.doomsdayheroes.citadel_portal_key": "Citadel Portal Key",
+
+  "entity.doomsdayheroes.scarlet_witch_boss": "Scarlet Witch",
 
   "kit.doomsdayheroes.thor": "Thor",
   "kit.doomsdayheroes.doom": "Doctor Doom",
@@ -20,6 +25,8 @@
   "kit.doomsdayheroes.the_thing": "The Thing",
   "kit.doomsdayheroes.iron_man": "Iron Man",
   "kit.doomsdayheroes.captain_america": "Captain America",
+  "kit.doomsdayheroes.spider_man": "Spider-Man",
+  "kit.doomsdayheroes.scarlet_witch": "Scarlet Witch",
 
   "ability.doomsdayheroes.thor_lightning": "Bifrost Lightning",
   "ability.doomsdayheroes.thor_leap": "Thunder Sky-Smash",
@@ -60,6 +67,16 @@
   "ability.doomsdayheroes.cap_leap": "Shockwave Leap",
   "ability.doomsdayheroes.cap_rally": "Soldier's Rally",
 
+  "ability.doomsdayheroes.spider_web_zip": "Web-Zip",
+  "ability.doomsdayheroes.spider_web_snare": "Web-Snare Barrage",
+  "ability.doomsdayheroes.spider_sense_dodge": "Spider-Sense Dodge",
+  "ability.doomsdayheroes.spider_black_eye_surge": "Black-Eye Surge",
+
+  "ability.doomsdayheroes.scarlet_chaos_beam": "Chaos Beam",
+  "ability.doomsdayheroes.scarlet_telekinetic_slam": "Telekinetic Slam",
+  "ability.doomsdayheroes.scarlet_hex_shield": "Hex Shield",
+  "ability.doomsdayheroes.scarlet_reality_collapse": "Reality Collapse",
+
   "key.category.doomsdayheroes.powers": "Doomsday Heroes",
   "key.doomsdayheroes.primary": "Primary Ability (R)",
   "key.doomsdayheroes.secondary": "Secondary Ability (G)",
@@ -92,5 +109,11 @@
   "message.doomsdayheroes.earthquake_active": "EARTHQUAKE!",
   "message.doomsdayheroes.missiles_active": "MICRO-MISSILES!",
   "message.doomsdayheroes.unibeam_active": "UNIBEAM!",
-  "message.doomsdayheroes.rally_active": "SOLDIER'S RALLY!"
+  "message.doomsdayheroes.rally_active": "SOLDIER'S RALLY!",
+  "message.doomsdayheroes.surge_start": "BLACK-EYE SURGE!",
+  "message.doomsdayheroes.surge_end": "Black-Eye Surge ended",
+  "message.doomsdayheroes.citadel_enter": "Entering Orbital Citadel",
+  "message.doomsdayheroes.citadel_leave": "Returning to Overworld",
+  "message.doomsdayheroes.citadel_missing": "Orbital Citadel dimension not loaded!",
+  "message.doomsdayheroes.boss_spawned": "Scarlet Witch has arrived!"
 }

@@ -2,6 +2,7 @@ package com.example.doomsday.power;
 
 import com.example.doomsday.kit.DoomKit;
 import com.example.doomsday.kit.IronManKit;
+import com.example.doomsday.kit.ScarletWitchKit;
 import com.example.doomsday.kit.ThorKit;
 import com.example.doomsday.network.BeamStateS2C;
 import com.example.doomsday.network.SpawnVfxS2C;
@@ -51,6 +52,8 @@ public final class BeamManager {
             startHeld(player, AbilitySlot.PRIMARY, 0xFF28FF65, 60.0F, 28.0F, 18.0F, 3.8);
         } else if (IronManKit.ID.equals(kit)) {
             startHeld(player, AbilitySlot.PRIMARY, 0xFF42E8FF, 55.0F, 25.0F, 12.0F, 2.5);
+        } else if (ScarletWitchKit.ID.equals(kit)) {
+            startHeld(player, AbilitySlot.PRIMARY, 0xFFFF1845, 58.0F, 32.0F, 20.0F, 4.0);
         }
     }
 
@@ -117,7 +120,7 @@ public final class BeamManager {
             ActiveBeam beam = entry.getValue();
 
             // Safety cancel if player switched away from the hero owning this beam
-            boolean valid = (beam.slot == AbilitySlot.PRIMARY && (DoomKit.ID.equals(activeKit) || IronManKit.ID.equals(activeKit)))
+            boolean valid = (beam.slot == AbilitySlot.PRIMARY && (DoomKit.ID.equals(activeKit) || IronManKit.ID.equals(activeKit) || ScarletWitchKit.ID.equals(activeKit)))
                     || (beam.slot == AbilitySlot.QUATERNARY && (IronManKit.ID.equals(activeKit) || ThorKit.ID.equals(activeKit)));
             if (!valid) {
                 it.remove();
@@ -166,9 +169,13 @@ public final class BeamManager {
         Vec3 impact = entityHit != null ? entityHit.getEntity().position().add(0, 0.7, 0) : traceEnd;
 
         boolean isDoom = DoomKit.ID.equals(activeKit);
+        boolean isScarlet = ScarletWitchKit.ID.equals(activeKit);
         if (isDoom) {
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, impact.x, impact.y, impact.z, 4, 0.35, 0.35, 0.35, 0.08);
             level.sendParticles(ParticleTypes.WITCH, impact.x, impact.y, impact.z, 3, 0.3, 0.3, 0.3, 0.06);
+        } else if (isScarlet) {
+            level.sendParticles(ParticleTypes.CRIMSON_SPORE, impact.x, impact.y, impact.z, 5, 0.35, 0.35, 0.35, 0.06);
+            level.sendParticles(ParticleTypes.WITCH, impact.x, impact.y, impact.z, 3, 0.25, 0.25, 0.25, 0.05);
         } else {
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, impact.x, impact.y, impact.z, 4, 0.3, 0.3, 0.3, 0.12);
             level.sendParticles(ParticleTypes.END_ROD, impact.x, impact.y, impact.z, 1, 0.18, 0.18, 0.18, 0.04);
@@ -178,6 +185,9 @@ public final class BeamManager {
             if (isDoom) {
                 level.playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.48F, 1.25F);
+            } else if (isScarlet) {
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.52F, 0.85F);
             } else {
                 level.playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.42F, 1.85F);

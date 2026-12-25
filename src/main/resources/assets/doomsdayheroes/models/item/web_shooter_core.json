@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "doomsdayheroes:item/web_shooter_core"
+  }
+}

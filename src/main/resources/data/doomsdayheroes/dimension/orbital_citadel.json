@@ -1,0 +1,10 @@
+{
+  "type": "doomsdayheroes:orbital_citadel",
+  "generator": {
+    "type": "doomsdayheroes:orbital_citadel",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "minecraft:the_void"
+    }
+  }
+}

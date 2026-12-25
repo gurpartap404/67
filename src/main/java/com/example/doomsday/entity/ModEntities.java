@@ -1,6 +1,7 @@
 package com.example.doomsday.entity;
 
 import com.example.doomsday.DoomsdayHeroes;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -11,6 +12,7 @@ import net.minecraft.world.entity.MobCategory;
 public final class ModEntities {
     public static EntityType<ThrownStormbreaker> THROWN_STORMBREAKER;
     public static EntityType<ThrownVibraniumShield> THROWN_VIBRANIUM_SHIELD;
+    public static EntityType<ScarletWitchBoss> SCARLET_WITCH_BOSS;
 
     public static void register() {
         ResourceKey<EntityType<?>> stormKey = ResourceKey.create(
@@ -30,6 +32,15 @@ public final class ModEntities {
                         .clientTrackingRange(6)
                         .updateInterval(1)
                         .build(shieldKey));
+
+        ResourceKey<EntityType<?>> witchKey = ResourceKey.create(
+                Registries.ENTITY_TYPE, DoomsdayHeroes.id("scarlet_witch_boss"));
+        SCARLET_WITCH_BOSS = Registry.register(BuiltInRegistries.ENTITY_TYPE, witchKey,
+                EntityType.Builder.<ScarletWitchBoss>of(ScarletWitchBoss::new, MobCategory.MONSTER)
+                        .sized(0.6F, 1.95F)
+                        .clientTrackingRange(10)
+                        .build(witchKey));
+        FabricDefaultAttributeRegistry.register(SCARLET_WITCH_BOSS, ScarletWitchBoss.createBossAttributes());
     }
 
     private ModEntities() {}

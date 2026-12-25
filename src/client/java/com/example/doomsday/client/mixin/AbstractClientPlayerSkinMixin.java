@@ -22,11 +22,13 @@ public abstract class AbstractClientPlayerSkinMixin {
     @Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
     private void doomsdayheroes$replaceHeroSkin(CallbackInfoReturnable<PlayerSkin> cir) {
         AbstractClientPlayer self = (AbstractClientPlayer) (Object) this;
-        Identifier kit = DoomsdayHeroesClient.resolveActiveKitFor(self);
-        if (kit == null) return;
-
-        ClientAsset.ResourceTexture custom = DoomsdayHeroesClient.resolveHeroSkinAsset(kit);
-        if (custom == null) return;
+        ClientAsset.ResourceTexture custom = DoomsdayHeroesClient.resolveSkinVariantAsset(self);
+        if (custom == null) {
+            Identifier kit = DoomsdayHeroesClient.resolveActiveKitFor(self);
+            if (kit == null) return;
+            custom = DoomsdayHeroesClient.resolveHeroSkinAsset(kit);
+            if (custom == null) return;
+        }
 
         PlayerSkin original = cir.getReturnValue();
         cir.setReturnValue(new PlayerSkin(

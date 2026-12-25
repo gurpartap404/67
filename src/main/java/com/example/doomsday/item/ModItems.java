@@ -7,6 +7,8 @@ import com.example.doomsday.kit.HumanTorchKit;
 import com.example.doomsday.kit.InvisibleWomanKit;
 import com.example.doomsday.kit.IronManKit;
 import com.example.doomsday.kit.MrFantasticKit;
+import com.example.doomsday.kit.ScarletWitchKit;
+import com.example.doomsday.kit.SpiderManKit;
 import com.example.doomsday.kit.ThingKit;
 import com.example.doomsday.kit.ThorKit;
 import com.mojang.serialization.Codec;
@@ -63,6 +65,11 @@ public final class ModItems {
     public static Item SUPER_SOLDIER_SERUM;
     public static Item VIBRANIUM_SHIELD;
 
+    // Phase 4 artifacts & Orbital Citadel key
+    public static Item WEB_SHOOTER_CORE;
+    public static Item CHAOS_PRISM;
+    public static Item CITADEL_PORTAL_KEY;
+
     public static void register() {
         // 1.0 base player damage + 20.0 = 21.0 total base attack damage
         // 4.0 base attack speed - 2.4 = 1.6 attack speed
@@ -96,13 +103,21 @@ public final class ModItems {
         DOOM_LEGGINGS = registerDoomArmorPiece("doom_leggings", EquipmentSlot.LEGS, EquipmentSlotGroup.LEGS, 7.0, 3.0);
         DOOM_BOOTS = registerDoomArmorPiece("doom_boots", EquipmentSlot.FEET, EquipmentSlotGroup.FEET, 4.0, 3.0);
 
-        // Non-consumable hero artifacts (Fantastic Four + Phase 3)
+        // Non-consumable hero artifacts (Fantastic Four + Phase 3 + Phase 4)
         ELASTIC_SERUM = registerArtifact("elastic_serum", MrFantasticKit.ID);
         SOLAR_FLARE = registerArtifact("solar_flare", HumanTorchKit.ID);
         PSIONIC_CORE = registerArtifact("psionic_core", InvisibleWomanKit.ID);
         COSMIC_STONE = registerArtifact("cosmic_stone", ThingKit.ID);
         NANOTECH_NODE = registerArtifact("nanotech_node", IronManKit.ID);
         SUPER_SOLDIER_SERUM = registerArtifact("super_soldier_serum", CaptainAmericaKit.ID);
+        WEB_SHOOTER_CORE = registerArtifact("web_shooter_core", SpiderManKit.ID);
+        CHAOS_PRISM = registerArtifact("chaos_prism", ScarletWitchKit.ID);
+
+        ResourceKey<Item> citadelKey = ResourceKey.create(Registries.ITEM, DoomsdayHeroes.id("citadel_portal_key"));
+        CITADEL_PORTAL_KEY = Registry.register(BuiltInRegistries.ITEM, citadelKey,
+                new CitadelPortalKeyItem(new Item.Properties()
+                        .setId(citadelKey)
+                        .stacksTo(1)));
 
         ItemAttributeModifiers shieldAttrs = ItemAttributeModifiers.builder()
                 .add(Attributes.ATTACK_DAMAGE,
@@ -131,6 +146,9 @@ public final class ModItems {
             entries.accept(NANOTECH_NODE);
             entries.accept(SUPER_SOLDIER_SERUM);
             entries.accept(VIBRANIUM_SHIELD);
+            entries.accept(WEB_SHOOTER_CORE);
+            entries.accept(CHAOS_PRISM);
+            entries.accept(CITADEL_PORTAL_KEY);
         });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> {
             entries.accept(STORMBREAKER_SHARD);
@@ -145,6 +163,9 @@ public final class ModItems {
             entries.accept(NANOTECH_NODE);
             entries.accept(SUPER_SOLDIER_SERUM);
             entries.accept(VIBRANIUM_SHIELD);
+            entries.accept(WEB_SHOOTER_CORE);
+            entries.accept(CHAOS_PRISM);
+            entries.accept(CITADEL_PORTAL_KEY);
         });
     }
 
