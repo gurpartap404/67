@@ -105,6 +105,7 @@ public class InfinityShardEntity extends ThrowableItemProjectile {
         }
     }
 
+    @Override
     public boolean removeWhenFarAway(double distSqr) {
         return false;
     }

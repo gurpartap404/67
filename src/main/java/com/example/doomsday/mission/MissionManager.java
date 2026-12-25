@@ -171,6 +171,9 @@ public final class MissionManager {
 
         // Story Mode title banner
         sendTitle(player, "§l" + def.title.toUpperCase(), "§7" + def.location + "  •  Recommended: " + def.recommended, 10, 55, 16);
+        if (com.example.doomsday.power.PowerManager.data(player).active == null) {
+            player.sendSystemMessage(Component.literal("§e§l[TIP]§r No hero suit equipped yet — press §bK§r or right-click a hero artifact! Enemies won't ambush you until you gear up or strike first."));
+        }
         level.playSound(null, anchor.x, anchor.y, anchor.z,
                 SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 0.75F, 0.9F);
 

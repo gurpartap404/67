@@ -151,10 +151,14 @@ public final class DoomCommands {
                                         .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                                         .executes(ctx -> {
                                             ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                            com.example.doomsday.world.NeoTokyoStructures.resetSessionCache();
+                                            com.example.doomsday.world.NeoTokyoStructures.ensureDistrictProps(player.level());
                                             int n = com.example.doomsday.world.WorldEventManager.spawnOpenWorldSetup(
                                                     player.level(), player.position());
-                                            player.sendSystemMessage(Component.literal("§b§l[OPEN WORLD]§r Placed §e" + n
-                                                    + "§r Fast-Travel Terminals & Infinity Shards! Run §e/doom mission spawn_npcs§r for crowds."));
+                                            com.example.doomsday.world.WorldEventManager.ensureLivingCivilians(
+                                                    player.level(), player.position(), true);
+                                            player.sendSystemMessage(Component.literal("§b§l[NEO-TOKYO]§r Placed .nbt street structures, §e" + n
+                                                    + "§r Terminals & Shards, and living civilians!"));
                                             return n;
                                         }))
                                 .then(Commands.literal("crime")

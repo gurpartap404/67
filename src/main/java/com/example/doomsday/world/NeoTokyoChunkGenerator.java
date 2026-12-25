@@ -22,22 +22,20 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Deterministic, lag-free procedural ChunkGenerator for the solid Neo-Tokyo / Japan megacity.
+ * Deterministic, architecturally detailed ChunkGenerator for the solid Neo-Tokyo / Japan megacity.
  *
- * Key guarantees:
- *   - Solid, continuous bedrock-to-street foundation across the entire city footprint
- *     (x: -256..256, z: -256..256, extended apron out to ±304) so nothing ever falls into the void:
- *       y = 55     : BEDROCK
- *       y = 56..62 : DEEPSLATE / STONE foundation
- *       y = 63     : POLISHED_DEEPSLATE / STONE roadbed
- *       y = 64     : Asphalt roads, crosswalks, stone paths, grass, koi pond water
- *   - Shibuya Neon Crossing at (0, 64, 0): wide zebra crosswalks, traffic lights,
- *     glowing neon billboards, open-front ramen stalls, and walkable hollow skyscrapers.
- *   - Kyoto Temple & Shrine Quarter (-118, 64, -118): red Torii gates, stone paths,
- *     cherry blossom trees, koi pond with arched bridge, and a 5-tiered walkable Pagoda.
- *   - Tokyo Tower / Skytree Spire (128, 64, -118): soaring red-and-white lattice tower to y=230
- *     with lower & upper glass observation decks.
- *   - Citadel Overlook Arena (0, 64, 128): grand circular showdown plaza beneath a floating neon halo ring.
+ * Eliminates plain cuboid boxes using layered modern Japanese & cyberpunk building palettes:
+ *   - Solid bedrock-to-street foundation across (-256..256, extended apron ±304), zero void gaps
+ *   - Shibuya Scramble Crossing (0, 64, 0): diagonal + zebra crosswalks, Japanese streetlamps,
+ *     red/blue glowing vending machines, benches, cherry planters, & overhead steel cables
+ *   - Stepped Setback Skyscrapers: wide commercial podiums with striped wool awnings & warm froglights,
+ *     outer dark deepslate structural ribs, 1-block RECESSED stained-glass curtain walls,
+ *     protruding horizontal spandrel ledges, vertical neon blade signs with froglights/end rods,
+ *     external fire-escape iron railings, and detailed rooftops (AC units, water towers, antennas, helipads)
+ *   - Kyoto Temple & Shrine Quarter (-118, 64, -108): curved upturned vermilion Torii gates,
+ *     cherry blossom courtyard, koi pond with arched bridge, & 5-tier curved bellcast Pagoda
+ *   - Tokyo Tower / Skytree Spire (128, 64, -118): soaring red-and-white lattice tower to y=232
+ *   - Citadel Overlook Plaza (0, 64, 128): circular showdown arena beneath a glowing neon halo ring
  */
 public class NeoTokyoChunkGenerator extends ChunkGenerator {
     public static final MapCodec<NeoTokyoChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(instance ->
@@ -52,7 +50,7 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
     public static final int CITY_HALF = 256;
     public static final int APRON_HALF = 304;
 
-    // Hardcoded district landmarks shared by OrbitalCitadelDimension, MissionManager, and WorldEventManager
+    // Hardcoded district landmarks shared by OrbitalCitadelDimension, MissionManager, & WorldEventManager
     public static final int SHIBUYA_X = 0, SHIBUYA_Z = 0;
     public static final int KYOTO_X = -118, KYOTO_Z = -108;
     public static final int PAGODA_X = -118, PAGODA_Z = -142;
@@ -64,11 +62,14 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
     private static final BlockState DEEPSLATE = Blocks.DEEPSLATE.defaultBlockState();
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
     private static final BlockState POLISHED_DEEPSLATE = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+    private static final BlockState DEEPSLATE_BRICKS = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
     private static final BlockState DEEPSLATE_TILE = Blocks.DEEPSLATE_TILES.defaultBlockState();
+    private static final BlockState POLISHED_BASALT = Blocks.POLISHED_BASALT.defaultBlockState();
     private static final BlockState BLACK_CONCRETE = Blocks.BLACK_CONCRETE.defaultBlockState();
     private static final BlockState GRAY_CONCRETE = Blocks.GRAY_CONCRETE.defaultBlockState();
     private static final BlockState LIGHT_GRAY_CONCRETE = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
     private static final BlockState WHITE_CONCRETE = Blocks.WHITE_CONCRETE.defaultBlockState();
+    private static final BlockState CALCITE = Blocks.CALCITE.defaultBlockState();
     private static final BlockState RED_CONCRETE = Blocks.RED_CONCRETE.defaultBlockState();
     private static final BlockState CYAN_CONCRETE = Blocks.CYAN_CONCRETE.defaultBlockState();
     private static final BlockState MAGENTA_CONCRETE = Blocks.MAGENTA_CONCRETE.defaultBlockState();
@@ -76,6 +77,9 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
     private static final BlockState YELLOW_CONCRETE = Blocks.YELLOW_CONCRETE.defaultBlockState();
     private static final BlockState LIME_CONCRETE = Blocks.LIME_CONCRETE.defaultBlockState();
     private static final BlockState BLUE_CONCRETE = Blocks.BLUE_CONCRETE.defaultBlockState();
+    private static final BlockState RED_WOOL = Blocks.RED_WOOL.defaultBlockState();
+    private static final BlockState WHITE_WOOL = Blocks.WHITE_WOOL.defaultBlockState();
+    private static final BlockState CYAN_WOOL = Blocks.CYAN_WOOL.defaultBlockState();
     private static final BlockState GRASS = Blocks.GRASS_BLOCK.defaultBlockState();
     private static final BlockState MOSS = Blocks.MOSS_BLOCK.defaultBlockState();
     private static final BlockState GRAVEL = Blocks.GRAVEL.defaultBlockState();
@@ -83,35 +87,39 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
     private static final BlockState SAND = Blocks.SAND.defaultBlockState();
     private static final BlockState WATER = Blocks.WATER.defaultBlockState();
     private static final BlockState GLASS = Blocks.GLASS.defaultBlockState();
+    private static final BlockState TINTED_GLASS = Blocks.TINTED_GLASS.defaultBlockState();
     private static final BlockState LIGHT_BLUE_GLASS = Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
     private static final BlockState CYAN_GLASS = Blocks.CYAN_STAINED_GLASS.defaultBlockState();
+    private static final BlockState RED_GLASS = Blocks.RED_STAINED_GLASS.defaultBlockState();
     private static final BlockState IRON = Blocks.IRON_BLOCK.defaultBlockState();
+    private static final BlockState IRON_BARS = Blocks.IRON_BARS.defaultBlockState();
+    private static final BlockState IRON_TRAPDOOR = Blocks.IRON_TRAPDOOR.defaultBlockState();
     private static final BlockState QUARTZ = Blocks.SMOOTH_QUARTZ.defaultBlockState();
     private static final BlockState SEA_LANTERN = Blocks.SEA_LANTERN.defaultBlockState();
-    private static final BlockState GLOWSTONE = Blocks.GLOWSTONE.defaultBlockState();
+    private static final BlockState OCHRE_FROGLIGHT = Blocks.OCHRE_FROGLIGHT.defaultBlockState();
+    private static final BlockState PEARLESCENT_FROGLIGHT = Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
+    private static final BlockState VERDANT_FROGLIGHT = Blocks.VERDANT_FROGLIGHT.defaultBlockState();
     private static final BlockState SHROOMLIGHT = Blocks.SHROOMLIGHT.defaultBlockState();
     private static final BlockState GOLD = Blocks.GOLD_BLOCK.defaultBlockState();
     private static final BlockState OAK_PLANKS = Blocks.OAK_PLANKS.defaultBlockState();
     private static final BlockState DARK_OAK_PLANKS = Blocks.DARK_OAK_PLANKS.defaultBlockState();
+    private static final BlockState DARK_OAK_FENCE = Blocks.DARK_OAK_FENCE.defaultBlockState();
+    private static final BlockState DARK_OAK_SLAB = Blocks.DARK_OAK_SLAB.defaultBlockState();
     private static final BlockState SPRUCE_PLANKS = Blocks.SPRUCE_PLANKS.defaultBlockState();
     private static final BlockState BLACKSTONE_BRICKS = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+    private static final BlockState BLACKSTONE_SLAB = Blocks.POLISHED_BLACKSTONE_BRICK_SLAB.defaultBlockState();
+    private static final BlockState DEEPSLATE_TILE_SLAB = Blocks.DEEPSLATE_TILE_SLAB.defaultBlockState();
     private static final BlockState CHERRY_LOG = Blocks.CHERRY_LOG.defaultBlockState();
     private static final BlockState CHERRY_LEAVES = Blocks.CHERRY_LEAVES.defaultBlockState();
-    private static final BlockState RED_GLASS = Blocks.RED_STAINED_GLASS.defaultBlockState();
+    private static final BlockState END_ROD = Blocks.END_ROD.defaultBlockState();
+    private static final BlockState LANTERN = Blocks.LANTERN.defaultBlockState();
+    private static final BlockState SOUL_LANTERN = Blocks.SOUL_LANTERN.defaultBlockState();
 
-    // Cherry blossom tree centers across the Kyoto quarter
     private static final int[][] CHERRY_TREES = {
             {-72, -62}, {-88, -80}, {-66, -112}, {-148, -124}, {-92, -138},
             {-158, -148}, {-84, -158}, {-162, -68}, {-104, -64}, {-136, -162}
     };
 
-    // Open-front Ramen Stalls around Shibuya side plazas: {originX, originZ, faceEast (1=X, 0=Z)}
-    private static final int[][] RAMEN_STALLS = {
-            {15, -26, 0}, {-23, -26, 0}, {15, 19, 0}, {-23, 19, 0},
-            {26, 14, 1}, {-33, 14, 1}
-    };
-
-    // Red Torii gates lining the Kyoto shrine approach path
     private static final int[] TORII_Z = {-64, -84, -104, -120};
 
     public NeoTokyoChunkGenerator(BiomeSource biomeSource) {
@@ -136,7 +144,7 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
 
     @Override
     public void spawnOriginalMobs(WorldGenRegion level) {
-        // Managed by MissionManager & WorldEventManager.
+        // Living civilians are managed cleanly by WorldEventManager.
     }
 
     @Override
@@ -156,7 +164,6 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
         int endX = startX + 15;
         int endZ = startZ + 15;
 
-        // Skip far-out chunks cleanly beyond the solid apron
         if (Math.min(Math.abs(startX), Math.abs(endX)) > APRON_HALF
                 && Math.min(Math.abs(startZ), Math.abs(endZ)) > APRON_HALF) {
             return CompletableFuture.completedFuture(chunk);
@@ -170,16 +177,15 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
                 boolean insideApron = Math.abs(x) <= APRON_HALF && Math.abs(z) <= APRON_HALF;
                 if (!insideApron) continue;
 
-                // 1. Continuous solid bedrock-to-street foundation everywhere inside the footprint (ZERO void!)
+                // 1. Solid continuous bedrock-to-street foundation (ZERO void anywhere in city!)
                 buildSolidFoundation(chunk, pos, x, z, insideCity);
-
                 if (!insideCity) continue;
 
                 boolean inKyoto = (x >= -184 && x <= -48 && z >= -184 && z <= -48);
                 boolean inTowerYard = Math.hypot(x - TOWER_X, z - TOWER_Z) <= 36.0;
                 boolean inOverlook = Math.hypot(x - OVERLOOK_X, z - OVERLOOK_Z) <= 30.0;
 
-                // 2. Ground surface layer (y=64)
+                // 2. Ground layer (y=64) with Scramble crosswalks, curbed sidewalks, & lush Kyoto park
                 if (inKyoto) {
                     buildKyotoGround(chunk, pos, x, z);
                 } else if (inOverlook) {
@@ -190,43 +196,41 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
                     buildShibuyaGround(chunk, pos, x, z);
                 }
 
-                // 3. Shibuya Neon Crossing corner traffic lights & central clear landing zone
-                buildTrafficLights(chunk, pos, x, z);
-
-                // 4. Open-front Ramen Stalls
-                for (int[] stall : RAMEN_STALLS) {
-                    buildRamenStallColumn(chunk, pos, x, z, stall[0], stall[1], stall[2] == 1);
+                // 3. Eye-level street life: Japanese streetlamps, traffic lights, planters, & overhead cables
+                if (!inKyoto && !inTowerYard && !inOverlook) {
+                    buildTrafficLightsAndLamps(chunk, pos, x, z);
+                    buildOverheadCables(chunk, pos, x, z);
                 }
 
-                // 5. Kyoto Red Torii Gates, Cherry Blossom Trees, Koi Bridge, & 5-Tier Walkable Pagoda
+                // 4. Kyoto curved Torii gates, cherry blossoms, koi bridge, & 5-tier curved Pagoda
                 if (inKyoto) {
                     for (int tz : TORII_Z) {
-                        buildToriiGateColumn(chunk, pos, x, z, KYOTO_X, tz);
+                        buildCurvedToriiColumn(chunk, pos, x, z, KYOTO_X, tz);
                     }
                     for (int[] tr : CHERRY_TREES) {
                         buildCherryTreeColumn(chunk, pos, x, z, tr[0], tr[1]);
                     }
-                    buildPagodaColumn(chunk, pos, x, z);
+                    buildCurvedPagodaColumn(chunk, pos, x, z);
                     buildKoiBridgeColumn(chunk, pos, x, z);
                 }
 
-                // 6. Tokyo Tower / Skytree Lattice Spire (y=64..230)
+                // 5. Tokyo Tower / Skytree red-and-white lattice spire (y=64..232)
                 if (inTowerYard) {
                     buildTokyoTowerColumn(chunk, pos, x, z);
                 }
 
-                // 7. Walkable hollow skyscrapers with glowing neon billboards on Shibuya & outer blocks
+                // 6. Detailed Stepped Skyscrapers (NO flat cuboids!)
                 if (!inKyoto && !inTowerYard && !inOverlook) {
-                    buildSkyscraperColumn(chunk, pos, x, z);
+                    buildDetailedSkyscraperColumn(chunk, pos, x, z);
                 }
 
-                // 8. Dramatic floating neon halo ring overhead above the Overlook / central skyline
+                // 7. Dramatic glowing neon halo ring overhead above Citadel Overlook
                 double ringDist = Math.hypot(x - OVERLOOK_X, z - OVERLOOK_Z);
                 if (ringDist >= 24.0 && ringDist <= 31.0) {
                     buildHaloRingColumn(chunk, pos, x, z, ringDist);
                 }
 
-                // 9. City perimeter seawall edge marker right at |x|==256 or |z|==256
+                // 8. Illuminated perimeter seawall at ±256
                 if (Math.abs(x) == CITY_HALF || Math.abs(z) == CITY_HALF) {
                     BlockState wall = (Math.floorMod(x + z, 8) == 0) ? SEA_LANTERN : POLISHED_DEEPSLATE;
                     setBlock(chunk, pos, x, GROUND_Y + 1, z, wall);
@@ -254,22 +258,25 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
         boolean mainRoadX = az <= 10;
         boolean mainRoadZ = ax <= 10;
 
-        // Grid avenues every 40 blocks outside the central crossing
         int gx = Math.floorMod(x + 20, 40);
         int gz = Math.floorMod(z + 20, 40);
         boolean gridRoad = (gx <= 5 || gx >= 35 || gz <= 5 || gz >= 35);
 
+        // Central Shibuya Scramble Crossing with iconic diagonal zebra stripes!
         if (mainRoadX && mainRoadZ) {
-            // Wide central Shibuya Crossing intersection — clean dark asphalt with center glowing inlay
-            if (ax <= 1 && az <= 1) {
-                setBlock(chunk, pos, x, GROUND_Y, z, (ax == 0 && az == 0) ? SEA_LANTERN : WHITE_CONCRETE);
+            boolean diag1 = Math.abs(x - z) <= 1 && Math.floorMod(x + z, 3) != 0 && ax >= 2;
+            boolean diag2 = Math.abs(x + z) <= 1 && Math.floorMod(x - z, 3) != 0 && ax >= 2;
+            if (ax == 0 && az == 0) {
+                setBlock(chunk, pos, x, GROUND_Y, z, SEA_LANTERN);
+            } else if (diag1 || diag2) {
+                setBlock(chunk, pos, x, GROUND_Y, z, WHITE_CONCRETE);
             } else {
                 setBlock(chunk, pos, x, GROUND_Y, z, BLACK_CONCRETE);
             }
             return;
         }
 
-        // Bold white zebra crosswalks bordering all 4 arms of Shibuya Crossing
+        // Crisp zebra crosswalks bordering all 4 arms
         if (mainRoadZ && az >= 11 && az <= 19) {
             boolean stripe = Math.floorMod(x, 3) != 0 && ax <= 9;
             setBlock(chunk, pos, x, GROUND_Y, z, stripe ? WHITE_CONCRETE : BLACK_CONCRETE);
@@ -288,10 +295,11 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
             return;
         }
 
-        // Sidewalks bordering main roads
-        if ((ax >= 11 && ax <= 13) || (az >= 11 && az <= 13)) {
-            boolean trim = (ax == 13 || az == 13) && Math.floorMod(x + z, 10) == 0;
-            setBlock(chunk, pos, x, GROUND_Y, z, trim ? SEA_LANTERN : LIGHT_GRAY_CONCRETE);
+        // Curbed neon-trimmed sidewalks bordering main boulevards
+        if ((ax >= 11 && ax <= 14) || (az >= 11 && az <= 14)) {
+            boolean curbEdge = (ax == 11 || az == 11);
+            boolean accent = curbEdge && Math.floorMod(x + z, 8) == 0;
+            setBlock(chunk, pos, x, GROUND_Y, z, accent ? SEA_LANTERN : (curbEdge ? GRAY_CONCRETE : LIGHT_GRAY_CONCRETE));
             return;
         }
 
@@ -299,21 +307,22 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
             boolean centerDash = (gx == 0 && Math.floorMod(z, 6) < 3) || (gz == 0 && Math.floorMod(x, 6) < 3);
             setBlock(chunk, pos, x, GROUND_Y, z, centerDash ? WHITE_CONCRETE : GRAY_CONCRETE);
         } else {
-            // Sidewalk / plaza tile under & around buildings
-            setBlock(chunk, pos, x, GROUND_Y, z, ((x + z) & 3) == 0 ? POLISHED_DEEPSLATE : DEEPSLATE_TILE);
+            // Subtle sidewalk paving pattern around towers
+            int pat = Math.floorMod(x, 4) + Math.floorMod(z, 4);
+            setBlock(chunk, pos, x, GROUND_Y, z, pat == 0 ? POLISHED_BASALT : ((x + z) & 1) == 0 ? DEEPSLATE_TILE : POLISHED_DEEPSLATE);
         }
     }
 
-    private void buildTrafficLights(ChunkAccess chunk, BlockPos.MutableBlockPos pos, int x, int z) {
+    private void buildTrafficLightsAndLamps(ChunkAccess chunk, BlockPos.MutableBlockPos pos, int x, int z) {
+        // 4 iconic Shibuya corner traffic signal gantries
         int[][] poles = {{12, 12}, {-12, 12}, {12, -12}, {-12, -12}};
         for (int[] p : poles) {
             if (x == p[0] && z == p[1]) {
                 for (int y = GROUND_Y + 1; y <= GROUND_Y + 7; y++) {
-                    setBlock(chunk, pos, x, y, z, BLACK_CONCRETE);
+                    setBlock(chunk, pos, x, y, z, y == GROUND_Y + 1 ? POLISHED_DEEPSLATE : IRON_BARS);
                 }
                 setBlock(chunk, pos, x, GROUND_Y + 8, z, SEA_LANTERN);
-            } else if (z == p[1] && Math.abs(x - p[0]) >= 1 && Math.abs(x - p[0]) <= 4
-                    && Math.abs(x) < Math.abs(p[0])) {
+            } else if (z == p[1] && Math.abs(x - p[0]) >= 1 && Math.abs(x - p[0]) <= 4 && Math.abs(x) < Math.abs(p[0])) {
                 setBlock(chunk, pos, x, GROUND_Y + 6, z, BLACK_CONCRETE);
                 int d = Math.abs(x - p[0]);
                 if (d == 2) setBlock(chunk, pos, x, GROUND_Y + 5, z, RED_CONCRETE);
@@ -321,106 +330,95 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
                 if (d == 4) setBlock(chunk, pos, x, GROUND_Y + 5, z, LIME_CONCRETE);
             }
         }
+
+        // Japanese arched streetlamps lining the main boulevards every 24 blocks
+        int ax = Math.abs(x);
+        int az = Math.abs(z);
+        if ((ax == 12 && az >= 28 && az % 24 == 4) || (az == 12 && ax >= 28 && ax % 24 == 4)) {
+            setBlock(chunk, pos, x, GROUND_Y + 1, z, POLISHED_DEEPSLATE);
+            for (int y = GROUND_Y + 2; y <= GROUND_Y + 6; y++) {
+                setBlock(chunk, pos, x, y, z, IRON_BARS);
+            }
+            setBlock(chunk, pos, x, GROUND_Y + 7, z, BLACK_CONCRETE);
+        }
+        if ((ax == 11 && az >= 28 && az % 24 == 4) || (az == 11 && ax >= 28 && ax % 24 == 4)) {
+            setBlock(chunk, pos, x, GROUND_Y + 7, z, BLACK_CONCRETE);
+            setBlock(chunk, pos, x, GROUND_Y + 6, z, OCHRE_FROGLIGHT);
+        }
+
+        // Street-level potted cherry planters & glowing vending machines along outer sidewalks
+        if ((ax == 13 && az >= 36 && az % 24 == 12) || (az == 13 && ax >= 36 && ax % 24 == 12)) {
+            setBlock(chunk, pos, x, GROUND_Y + 1, z, MOSS);
+            setBlock(chunk, pos, x, GROUND_Y + 2, z, CHERRY_LEAVES);
+            setBlock(chunk, pos, x, GROUND_Y + 3, z, LANTERN);
+        }
+        if (ax == 13 && az >= 44 && az % 32 == 12) {
+            setBlock(chunk, pos, x, GROUND_Y + 1, z, (x > 0) ? RED_CONCRETE : BLUE_CONCRETE);
+            setBlock(chunk, pos, x, GROUND_Y + 2, z, (x > 0) ? SHROOMLIGHT : SEA_LANTERN);
+            setBlock(chunk, pos, x, GROUND_Y + 3, z, IRON_TRAPDOOR);
+        }
     }
 
-    private void buildRamenStallColumn(ChunkAccess chunk, BlockPos.MutableBlockPos pos,
-                                       int x, int z, int ox, int oz, boolean rotated) {
-        int lx = rotated ? (z - oz) : (x - ox);
-        int lz = rotated ? (x - ox) : (z - oz);
-        if (lx < 0 || lx > 7 || lz < 0 || lz > 4) return;
-
-        // Warm wooden deck floor
-        setBlock(chunk, pos, x, GROUND_Y, z, SPRUCE_PLANKS);
-
-        // Open front (lz == 0), back & side walls
-        boolean backWall = (lz == 4);
-        boolean sideWall = (lx == 0 || lx == 7);
-        boolean cornerPost = (lx == 0 || lx == 7) && lz == 0;
-
-        if (backWall || (sideWall && lz >= 1)) {
-            setBlock(chunk, pos, x, GROUND_Y + 1, z, OAK_PLANKS);
-            setBlock(chunk, pos, x, GROUND_Y + 2, z, (lz == 4 && lx >= 2 && lx <= 5) ? YELLOW_CONCRETE : OAK_PLANKS);
-            setBlock(chunk, pos, x, GROUND_Y + 3, z, DARK_OAK_PLANKS);
-        }
-        if (cornerPost) {
-            setBlock(chunk, pos, x, GROUND_Y + 1, z, DARK_OAK_PLANKS);
-            setBlock(chunk, pos, x, GROUND_Y + 2, z, DARK_OAK_PLANKS);
-            setBlock(chunk, pos, x, GROUND_Y + 3, z, SHROOMLIGHT); // red/warm hanging lantern
-        }
-        // Service counter along open front
-        if (lz == 1 && lx >= 1 && lx <= 6) {
-            setBlock(chunk, pos, x, GROUND_Y + 1, z, DARK_OAK_PLANKS);
-        }
-        // Sloped dark roof + glowing sign banner
-        setBlock(chunk, pos, x, GROUND_Y + 4, z, (lz == 0 && (lx == 2 || lx == 5)) ? RED_CONCRETE : BLACKSTONE_BRICKS);
-        if (lz == 0 && lx >= 2 && lx <= 5) {
-            setBlock(chunk, pos, x, GROUND_Y + 5, z, (lx == 3 || lx == 4) ? SHROOMLIGHT : RED_CONCRETE);
+    private void buildOverheadCables(ChunkAccess chunk, BlockPos.MutableBlockPos pos, int x, int z) {
+        // Subtle steel power/neon cable spans strung across side streets between blocks
+        int gz = Math.floorMod(z + 20, 40);
+        int gx = Math.floorMod(x + 20, 40);
+        if (Math.abs(x) > 22 && Math.abs(z) > 22 && (gx == 18 || gx == 22) && gz <= 6) {
+            int sag = (gz == 3) ? 0 : 1;
+            setBlock(chunk, pos, x, GROUND_Y + 10 + sag, z, (gz == 3 && gx == 18) ? LANTERN : IRON_BARS);
         }
     }
 
     private void buildKyotoGround(ChunkAccess chunk, BlockPos.MutableBlockPos pos, int x, int z) {
-        // Stone border around Kyoto Quarter
         if (x == -184 || x == -48 || z == -184 || z == -48) {
             setBlock(chunk, pos, x, GROUND_Y, z, STONE_BRICKS);
-            if ((Math.abs(x) % 12 == 0 || Math.abs(z) % 12 == 0)) {
+            if (Math.abs(x) % 12 == 0 || Math.abs(z) % 12 == 0) {
                 setBlock(chunk, pos, x, GROUND_Y + 1, z, STONE_BRICKS);
                 setBlock(chunk, pos, x, GROUND_Y + 2, z, SHROOMLIGHT);
+                setBlock(chunk, pos, x, GROUND_Y + 3, z, BLACKSTONE_SLAB);
             }
             return;
         }
-
-        // Koi pond (solid basin at y=62..63, water at y=64)
-        boolean inPond = (x >= -160 && x <= -126 && z >= -98 && z <= -70);
-        if (inPond) {
+        // Koi pond with solid basin
+        if (x >= -160 && x <= -126 && z >= -98 && z <= -70) {
             setBlock(chunk, pos, x, GROUND_Y - 2, z, STONE_BRICKS);
-            setBlock(chunk, pos, x, GROUND_Y - 1, z,
-                    ((x + z) % 11 == 0) ? SEA_LANTERN : SAND);
+            setBlock(chunk, pos, x, GROUND_Y - 1, z, ((x + z) % 11 == 0) ? SEA_LANTERN : SAND);
             setBlock(chunk, pos, x, GROUND_Y, z, WATER);
             return;
         }
-
-        // Main north-south shrine path leading straight to the Pagoda
         boolean mainPath = Math.abs(x - KYOTO_X) <= 3 && z >= -142 && z <= -48;
-        // East connector path toward Shibuya
         boolean eastPath = Math.abs(z - (-62)) <= 2 && x >= KYOTO_X && x <= -48;
-
         if (mainPath || eastPath) {
             setBlock(chunk, pos, x, GROUND_Y, z, ((x + z) & 1) == 0 ? STONE_BRICKS : GRAVEL);
-            // Warm stone path lanterns along outer edges
             if (mainPath && Math.abs(x - KYOTO_X) == 3 && Math.floorMod(z, 12) == 0) {
                 setBlock(chunk, pos, x, GROUND_Y + 1, z, STONE_BRICKS);
-                setBlock(chunk, pos, x, GROUND_Y + 2, z, SHROOMLIGHT);
+                setBlock(chunk, pos, x, GROUND_Y + 2, z, OCHRE_FROGLIGHT);
+                setBlock(chunk, pos, x, GROUND_Y + 3, z, BLACKSTONE_SLAB);
             }
             return;
         }
-
         setBlock(chunk, pos, x, GROUND_Y, z, ((hash(x, z) & 3) == 0) ? MOSS : GRASS);
     }
 
-    private void buildToriiGateColumn(ChunkAccess chunk, BlockPos.MutableBlockPos pos,
-                                      int x, int z, int cx, int cz) {
+    private void buildCurvedToriiColumn(ChunkAccess chunk, BlockPos.MutableBlockPos pos,
+                                        int x, int z, int cx, int cz) {
         if (Math.abs(z - cz) > 1) return;
         int dx = Math.abs(x - cx);
         if (dx > 7) return;
-
-        // Twin vermilion pillars with black stone bases
         if (dx == 4 && z == cz) {
-            setBlock(chunk, pos, x, GROUND_Y + 1, z, BLACK_CONCRETE);
+            setBlock(chunk, pos, x, GROUND_Y + 1, z, BLACKSTONE_BRICKS);
             for (int y = GROUND_Y + 2; y <= GROUND_Y + 8; y++) {
                 setBlock(chunk, pos, x, y, z, RED_CONCRETE);
             }
         }
-        // Lower tie beam (nuki)
-        if (dx <= 6 && z == cz) {
-            setBlock(chunk, pos, x, GROUND_Y + 7, z, RED_CONCRETE);
-        }
-        // Upper sweeping lintel (kasagi)
+        if (dx <= 6 && z == cz) setBlock(chunk, pos, x, GROUND_Y + 7, z, RED_CONCRETE);
+        if (dx == 7 && z == cz) setBlock(chunk, pos, x, GROUND_Y + 7, z, BLACK_CONCRETE);
         if (dx <= 7) {
             if (z == cz) setBlock(chunk, pos, x, GROUND_Y + 9, z, RED_CONCRETE);
-            setBlock(chunk, pos, x, GROUND_Y + 10, z, BLACK_CONCRETE);
-            if (dx == 0 && z == cz) {
-                setBlock(chunk, pos, x, GROUND_Y + 8, z, GOLD); // central shrine plaque
-            }
+            setBlock(chunk, pos, x, GROUND_Y + 10, z, dx == 7 ? BLACKSTONE_SLAB : BLACK_CONCRETE);
+            if (dx == 7 && z == cz) setBlock(chunk, pos, x, GROUND_Y + 11, z, BLACKSTONE_SLAB);
+            if (dx == 0 && z == cz) setBlock(chunk, pos, x, GROUND_Y + 8, z, GOLD);
+            if (dx == 3 && z == cz) setBlock(chunk, pos, x, GROUND_Y + 6, z, LANTERN);
         }
     }
 
@@ -428,59 +426,46 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
                                        int x, int z, int tx, int tz) {
         int dx = x - tx;
         int dz = z - tz;
-        int distSq = dx * dx + dz * dz;
-        if (distSq > 16) return;
-
+        int dSq = dx * dx + dz * dz;
+        if (dSq > 16) return;
         if (dx == 0 && dz == 0) {
             for (int y = GROUND_Y + 1; y <= GROUND_Y + 6; y++) {
                 setBlock(chunk, pos, x, y, z, CHERRY_LOG);
             }
         }
-        // Layered blooming canopy
-        if (distSq <= 12) {
+        if (dSq <= 12) {
             setBlock(chunk, pos, x, GROUND_Y + 5, z, CHERRY_LEAVES);
             setBlock(chunk, pos, x, GROUND_Y + 6, z, CHERRY_LEAVES);
         }
-        if (distSq <= 6) {
-            setBlock(chunk, pos, x, GROUND_Y + 7, z, CHERRY_LEAVES);
-        }
-        if (distSq <= 2) {
-            setBlock(chunk, pos, x, GROUND_Y + 8, z, CHERRY_LEAVES);
-        }
+        if (dSq <= 6) setBlock(chunk, pos, x, GROUND_Y + 7, z, CHERRY_LEAVES);
+        if (dSq <= 2) setBlock(chunk, pos, x, GROUND_Y + 8, z, CHERRY_LEAVES);
     }
 
     private void buildKoiBridgeColumn(ChunkAccess chunk, BlockPos.MutableBlockPos pos, int x, int z) {
-        // Small arched wooden bridge spanning the koi pond at z=-84
         if (x < -160 || x > -126 || Math.abs(z - (-84)) > 2) return;
         double t = (x - (-143.0)) / 17.0;
         int archY = GROUND_Y + 1 + (int) Math.round(Math.max(0.0, 1.0 - t * t) * 2.2);
         setBlock(chunk, pos, x, archY, z, OAK_PLANKS);
         if (Math.abs(z - (-84)) == 2) {
             setBlock(chunk, pos, x, archY + 1, z, RED_CONCRETE);
-            if (Math.floorMod(x, 6) == 0) {
-                setBlock(chunk, pos, x, archY + 2, z, SHROOMLIGHT);
-            }
+            if (Math.floorMod(x, 6) == 0) setBlock(chunk, pos, x, archY + 2, z, OCHRE_FROGLIGHT);
         }
     }
 
-    private void buildPagodaColumn(ChunkAccess chunk, BlockPos.MutableBlockPos pos, int x, int z) {
+    private void buildCurvedPagodaColumn(ChunkAccess chunk, BlockPos.MutableBlockPos pos, int x, int z) {
         int dx = Math.abs(x - PAGODA_X);
         int dz = Math.abs(z - PAGODA_Z);
         if (dx > 16 || dz > 16) return;
 
-        // Stone foundation plinth
         if (dx <= 13 && dz <= 13) {
             setBlock(chunk, pos, x, GROUND_Y + 1, z, STONE_BRICKS);
             setBlock(chunk, pos, x, GROUND_Y + 2, z, POLISHED_DEEPSLATE);
         }
-
-        // 5 stacked walkable pagoda tiers
         for (int tier = 0; tier < 5; tier++) {
             int baseY = GROUND_Y + 3 + tier * 8;
             int wallR = 11 - tier * 2;
-            int eaveR = wallR + 3;
+            int eaveR = wallR + 4;
 
-            // Hollow walkable interior walls + glowing ceiling
             if (dx <= wallR && dz <= wallR) {
                 boolean isCorner = (dx == wallR && dz == wallR);
                 boolean isWall = (dx == wallR || dz == wallR);
@@ -491,12 +476,12 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
                     if (dy == 0) {
                         setBlock(chunk, pos, x, y, z, DARK_OAK_PLANKS);
                     } else if (isWall && !(southDoor && dy <= 4)) {
-                        if (isCorner || dy == 5) {
+                        if (isCorner || dy == 5 || (dx % 4 == 0 && dz == wallR) || (dz % 4 == 0 && dx == wallR)) {
                             setBlock(chunk, pos, x, y, z, RED_CONCRETE);
                         } else if (dy == 2 || dy == 3) {
-                            setBlock(chunk, pos, x, y, z, (dx == 0 || dz == 0) ? GLOWSTONE : WHITE_CONCRETE);
+                            setBlock(chunk, pos, x, y, z, (dx == 0 || dz == 0) ? OCHRE_FROGLIGHT : CALCITE);
                         } else {
-                            setBlock(chunk, pos, x, y, z, WHITE_CONCRETE);
+                            setBlock(chunk, pos, x, y, z, CALCITE);
                         }
                     } else if (dy == 5 && dx == 0 && dz == 0) {
                         setBlock(chunk, pos, x, y, z, SHROOMLIGHT);
@@ -505,26 +490,27 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
                     }
                 }
             }
-
-            // Sweeping dark-tiled upturned eave roof
+            // Curved upturned bellcast pagoda roof eaves
             if (dx <= eaveR && dz <= eaveR) {
                 int roofY = baseY + 6;
-                if (dx == eaveR && dz == eaveR) {
-                    setBlock(chunk, pos, x, roofY + 1, z, BLACKSTONE_BRICKS);
-                } else {
-                    setBlock(chunk, pos, x, roofY, z,
-                            (dx == eaveR || dz == eaveR) ? BLACK_CONCRETE : BLACKSTONE_BRICKS);
+                int edgeDist = Math.max(dx, dz) - wallR;
+                if (edgeDist >= 3 && dx == eaveR && dz == eaveR) {
+                    setBlock(chunk, pos, x, roofY + 1, z, BLACKSTONE_SLAB); // Upturned sweeping wing tip!
+                    setBlock(chunk, pos, x, roofY, z, BLACKSTONE_BRICKS);
+                } else if (edgeDist >= 2) {
+                    setBlock(chunk, pos, x, roofY, z, (dx == eaveR || dz == eaveR) ? BLACKSTONE_SLAB : BLACKSTONE_BRICKS);
+                } else if (edgeDist >= 0) {
+                    setBlock(chunk, pos, x, roofY, z, BLACKSTONE_BRICKS);
+                    setBlock(chunk, pos, x, roofY + 1, z, DEEPSLATE_TILE_SLAB);
                 }
-                if (dx <= wallR + 1 && dz <= wallR + 1) {
-                    setBlock(chunk, pos, x, roofY + 1, z, BLACKSTONE_BRICKS);
+                if (dx == eaveR && dz == eaveR && tier <= 2) {
+                    setBlock(chunk, pos, x, roofY - 1, z, LANTERN); // Eave hanging lantern!
                 }
             }
         }
-
-        // Golden finial spire crowning the Pagoda
         if (dx == 0 && dz == 0) {
-            for (int y = GROUND_Y + 43; y <= GROUND_Y + 52; y++) {
-                setBlock(chunk, pos, x, y, z, y == GROUND_Y + 52 ? SEA_LANTERN : GOLD);
+            for (int y = GROUND_Y + 43; y <= GROUND_Y + 54; y++) {
+                setBlock(chunk, pos, x, y, z, y == GROUND_Y + 54 ? SEA_LANTERN : GOLD);
             }
         }
     }
@@ -545,12 +531,9 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
         int adz = Math.abs(dz);
         if (adx > 26 || adz > 26) return;
 
-        for (int y = GROUND_Y + 1; y <= 230; y++) {
-            // Paint classic red-and-white horizontal aviation bands
+        for (int y = GROUND_Y + 1; y <= 232; y++) {
             BlockState towerMat = (((y - GROUND_Y) / 18) % 2 == 0) ? RED_CONCRETE : WHITE_CONCRETE;
-
             if (y <= 118) {
-                // Wide splayed 4-legged lattice base
                 double t = (y - GROUND_Y) / 54.0;
                 int legDist = (int) Math.round(18.0 * (1.0 - t * 0.58));
                 boolean inLeg = (Math.abs(adx - legDist) <= 2 && Math.abs(adz - legDist) <= 2);
@@ -559,7 +542,6 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
                     setBlock(chunk, pos, x, y, z, (y % 24 == 0 && inLeg) ? SEA_LANTERN : towerMat);
                 }
             } else if (y <= 126) {
-                // Lower Main Observation Deck (glass-wrapped, hollow walkable interior)
                 if (adx <= 12 && adz <= 12) {
                     boolean shell = adx == 12 || adz == 12;
                     if (y == 118 || y == 126) {
@@ -571,16 +553,12 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
                     }
                 }
             } else if (y <= 176) {
-                // Tapered upper lattice shaft
                 double t = (y - 126.0) / 50.0;
                 int r = (int) Math.round(7.5 * (1.0 - t * 0.45));
                 boolean corner = Math.abs(adx - r) <= 1 && Math.abs(adz - r) <= 1;
                 boolean ring = (y % 10 == 0) && (adx == r && adz <= r || adz == r && adx <= r);
-                if (corner || ring) {
-                    setBlock(chunk, pos, x, y, z, towerMat);
-                }
+                if (corner || ring) setBlock(chunk, pos, x, y, z, towerMat);
             } else if (y <= 184) {
-                // Upper Skydeck
                 if (adx <= 7 && adz <= 7) {
                     boolean shell = adx == 7 || adz == 7;
                     if (y == 176 || y == 184) {
@@ -592,9 +570,8 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
                     }
                 }
             } else {
-                // Glowing Skytree/Tower antenna mast soaring to y=230
                 if (adx == 0 && adz == 0) {
-                    setBlock(chunk, pos, x, y, z, (y % 8 == 0 || y >= 228) ? SEA_LANTERN : WHITE_CONCRETE);
+                    setBlock(chunk, pos, x, y, z, (y % 8 == 0 || y >= 230) ? SEA_LANTERN : WHITE_CONCRETE);
                 } else if (y <= 200 && adx + adz == 1 && y % 4 == 0) {
                     setBlock(chunk, pos, x, y, z, RED_GLASS);
                 }
@@ -626,8 +603,14 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
         }
     }
 
-    private void buildSkyscraperColumn(ChunkAccess chunk, BlockPos.MutableBlockPos pos, int x, int z) {
-        // Keep central Shibuya Crossing & main boulevards clear
+    /**
+     * Architecturally sculpted Neo-Tokyo skyscrapers (zero flat cuboids!):
+     *   - Commercial podium (y=65..76) with striped wool storefront awnings & warm lighting
+     *   - Recessed mid-shaft glass curtain walls (inset 1 block behind dark outer structural ribs)
+     *   - Stepped upper setback tier with parapet walls & glowing neon vertical blade signs
+     *   - Detailed rooftops: AC units (iron trapdoor fans), water towers, stairwell bulkheads, helipads, antennas
+     */
+    private void buildDetailedSkyscraperColumn(ChunkAccess chunk, BlockPos.MutableBlockPos pos, int x, int z) {
         if (Math.abs(x) <= 15 || Math.abs(z) <= 15) return;
 
         int cellX = Math.floorDiv(x + 20, 40);
@@ -635,52 +618,145 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
         int gx = Math.floorMod(x + 20, 40);
         int gz = Math.floorMod(z + 20, 40);
 
-        // Building footprint leaves wide walkable streets & alleys around each tower
-        if (gx < 8 || gx > 32 || gz < 8 || gz > 32) return;
+        // Leave central Shibuya corner plazas clear for the .nbt ramen shops & vending kiosks
+        if (Math.abs(x) <= 28 && Math.abs(z) <= 30) return;
 
-        // Avoid blocking Ramen stalls around Shibuya corners
-        for (int[] stall : RAMEN_STALLS) {
-            if (x >= stall[0] - 2 && x <= stall[0] + 9 && z >= stall[1] - 2 && z <= stall[1] + 9) return;
-        }
+        // Tower plot spans gx/gz in [7..33]
+        if (gx < 7 || gx > 33 || gz < 7 || gz > 33) return;
 
         int h = hash(cellX, cellZ);
-        int maxH = 88 + Math.floorMod(h, 64); // Skyscrapers from y=88 up to y=151
-        if (Math.abs(x) < 60 && Math.abs(z) < 60) {
-            maxH += 18; // Extra tall towers framing Shibuya Neon Crossing!
+        int cx = 20, cz = 20;
+        int d = Math.max(Math.abs(gx - cx), Math.abs(gz - cz));
+        int totalH = 96 + Math.floorMod(h, 58);
+        if (Math.abs(x) < 64 && Math.abs(z) < 64) totalH += 20;
+        int podiumTop = GROUND_Y + 12;
+        int setbackStart = podiumTop + (totalH - podiumTop) * 2 / 3;
+
+        BlockState[] frames = {POLISHED_DEEPSLATE, DEEPSLATE_BRICKS, POLISHED_BASALT, GRAY_CONCRETE};
+        BlockState[] windows = {LIGHT_BLUE_GLASS, CYAN_GLASS, TINTED_GLASS, GLASS};
+        BlockState[] neonBlocks = {MAGENTA_CONCRETE, CYAN_CONCRETE, PINK_CONCRETE, YELLOW_CONCRETE, BLUE_CONCRETE, RED_CONCRETE};
+        BlockState[] neonLights = {PEARLESCENT_FROGLIGHT, OCHRE_FROGLIGHT, VERDANT_FROGLIGHT, SEA_LANTERN};
+        BlockState[] awningColors = {RED_WOOL, CYAN_WOOL, YELLOW_CONCRETE};
+
+        BlockState frame = frames[Math.floorMod(h, frames.length)];
+        BlockState window = windows[Math.floorMod(h >> 3, windows.length)];
+        BlockState neon = neonBlocks[Math.floorMod(h >> 5, neonBlocks.length)];
+        BlockState neonLight = neonLights[Math.floorMod(h >> 8, neonLights.length)];
+        BlockState awning = awningColors[Math.floorMod(h >> 11, awningColors.length)];
+
+        // Sidewalk-protruding vertical neon blade sign on one corner of the building
+        boolean onBladeSign = (gx == 7 && gz == 13);
+        if (onBladeSign) {
+            for (int y = GROUND_Y + 8; y <= Math.min(totalH - 6, GROUND_Y + 42); y++) {
+                boolean border = (y == GROUND_Y + 8 || y == GROUND_Y + 42);
+                setBlock(chunk, pos, x, y, z, border ? BLACK_CONCRETE : (y % 4 == 0 ? neonLight : neon));
+            }
+            return;
+        }
+        // End-rod glowing frame beside the neon blade sign
+        if (gx == 7 && gz == 14) {
+            for (int y = GROUND_Y + 9; y <= Math.min(totalH - 7, GROUND_Y + 41); y += 2) {
+                setBlock(chunk, pos, x, y, z, END_ROD);
+            }
+            return;
         }
 
-        boolean isEdgeX = (gx == 8 || gx == 32);
-        boolean isEdgeZ = (gz == 8 || gz == 32);
-        boolean isShell = isEdgeX || isEdgeZ;
-        boolean isCorner = isEdgeX && isEdgeZ;
-        boolean doorway = (isEdgeZ && gx >= 19 && gx <= 21) || (isEdgeX && gz >= 19 && gz <= 21);
+        // Ground-floor striped storefront awnings projecting 1 block out (d == 13)
+        if (d == 13) {
+            boolean awningStrip = (Math.abs(gx - cx) <= 10 || Math.abs(gz - cz) <= 10);
+            if (awningStrip) {
+                setBlock(chunk, pos, x, GROUND_Y + 4, z, ((gx + gz) & 1) == 0 ? awning : WHITE_WOOL);
+                if ((gx + gz) % 8 == 0) setBlock(chunk, pos, x, GROUND_Y + 3, z, LANTERN);
+            }
+            return;
+        }
 
-        BlockState[] neonPalette = {CYAN_CONCRETE, MAGENTA_CONCRETE, PINK_CONCRETE, YELLOW_CONCRETE, BLUE_CONCRETE, RED_CONCRETE};
-        BlockState neon = neonPalette[Math.floorMod(h >> 4, neonPalette.length)];
-        BlockState frame = (Math.floorMod(h >> 8, 2) == 0) ? GRAY_CONCRETE : POLISHED_DEEPSLATE;
-        BlockState window = (Math.floorMod(h >> 10, 2) == 0) ? LIGHT_BLUE_GLASS : GLASS;
-
-        for (int y = GROUND_Y + 1; y <= maxH; y++) {
+        for (int y = GROUND_Y + 1; y <= totalH; y++) {
             int relY = y - GROUND_Y;
-            if (y == maxH) {
-                setBlock(chunk, pos, x, y, z, isShell ? frame : DEEPSLATE_TILE);
-                if (isCorner) setBlock(chunk, pos, x, y + 1, z, RED_GLASS);
+            int outerR;
+            if (y <= podiumTop) outerR = 12;
+            else if (y <= setbackStart) outerR = 11;
+            else outerR = 8; // Dramatic stepped upper setback crown!
+
+            if (d > outerR) continue;
+
+            boolean isRib = (d == outerR);
+            boolean isGlassPlane = (d == outerR - 1);
+            boolean isCorner = (Math.abs(gx - cx) == outerR && Math.abs(gz - cz) == outerR);
+            boolean isColumn = isRib && ((gx - cx) % 4 == 0 || (gz - cz) % 4 == 0);
+            boolean isSpandrel = (relY % 6 == 0) || y == podiumTop || y == setbackStart;
+            boolean doorway = (y <= GROUND_Y + 4) && (Math.abs(gx - cx) <= 2 || Math.abs(gz - cz) <= 2);
+
+            if (y == totalH) {
+                // Rooftop slab + parapet + detailed props (AC, water tower, helipad, antenna)
+                if (isRib) {
+                    setBlock(chunk, pos, x, y, z, frame);
+                    setBlock(chunk, pos, x, y + 1, z, isCorner ? RED_GLASS : IRON_BARS);
+                } else {
+                    boolean helipadRing = Math.abs(d - 5) == 0;
+                    boolean helipadH = (Math.abs(gx - cx) == 2 && Math.abs(gz - cz) <= 2)
+                            || (gz == cz && Math.abs(gx - cx) <= 2);
+                    setBlock(chunk, pos, x, y, z,
+                            helipadH ? WHITE_CONCRETE : (helipadRing ? YELLOW_CONCRETE : DEEPSLATE_TILE));
+                }
                 continue;
             }
-            if (isShell) {
-                if (relY <= 4 && doorway) {
-                    setBlock(chunk, pos, x, y, z, AIR); // Walkable open ground-floor entrance!
-                } else if (isCorner || relY % 6 == 0) {
-                    setBlock(chunk, pos, x, y, z, frame);
-                } else if (relY >= 12 && relY <= 22 && ((isEdgeX && gz >= 14 && gz <= 26) || (isEdgeZ && gx >= 14 && gx <= 26))) {
-                    // Glowing Neon Billboard wrap on towers!
-                    setBlock(chunk, pos, x, y, z, (relY == 17) ? SEA_LANTERN : neon);
-                } else {
-                    setBlock(chunk, pos, x, y, z, window);
+
+            if (isRib) {
+                if (doorway && (d >= 11)) {
+                    setBlock(chunk, pos, x, y, z, AIR); // Walkable open lobby entrance!
+                } else if (isCorner || isColumn || isSpandrel) {
+                    setBlock(chunk, pos, x, y, z, (isSpandrel && y == podiumTop) ? neonLight : frame);
+                } else if (y > podiumTop + 4 && y <= podiumTop + 14
+                        && (Math.abs(gx - cx) <= 5 || Math.abs(gz - cz) <= 5)) {
+                    // Wide horizontal glowing neon billboard screen mounted onto the podium overhang
+                    setBlock(chunk, pos, x, y, z, (y % 3 == 0) ? neonLight : neon);
+                } else if (y % 12 == 2 && outerR == 11 && gx == cx + outerR && Math.abs(gz - cz) <= 3) {
+                    // External fire-escape iron balcony railing
+                    setBlock(chunk, pos, x, y, z, IRON_BARS);
                 }
-            } else if (relY % 6 == 0) {
-                // Hollow walkable interior floors
-                setBlock(chunk, pos, x, y, z, (gx == 20 && gz == 20) ? SEA_LANTERN : LIGHT_GRAY_CONCRETE);
+                continue;
+            }
+
+            if (isGlassPlane) {
+                if (doorway && y <= GROUND_Y + 4) {
+                    setBlock(chunk, pos, x, y, z, AIR);
+                } else if (relY <= 5) {
+                    // Warm lit ground-floor shopfront interiors
+                    setBlock(chunk, pos, x, y, z, (relY == 4 && (gx + gz) % 4 == 0) ? OCHRE_FROGLIGHT : GLASS);
+                } else {
+                    // 1-block recessed stained-glass curtain wall for crisp architectural depth!
+                    boolean litRoom = (hash(gx / 2, y / 6 + cellX) & 3) == 0 && (relY % 6 == 3);
+                    setBlock(chunk, pos, x, y, z, litRoom ? neonLight : window);
+                }
+                continue;
+            }
+
+            // Walkable hollow interior floors
+            if (relY % 6 == 0) {
+                setBlock(chunk, pos, x, y, z, (gx == cx && gz == cz) ? SEA_LANTERN : LIGHT_GRAY_CONCRETE);
+            }
+        }
+
+        // Rooftop AC unit, water tower, & blinking spire antenna on top of every skyscraper
+        int roofY = totalH + 1;
+        if (gx >= cx - 5 && gx <= cx - 4 && gz >= cz - 5 && gz <= cz - 4) {
+            setBlock(chunk, pos, x, roofY, z, LIGHT_GRAY_CONCRETE);
+            setBlock(chunk, pos, x, roofY + 1, z, IRON_TRAPDOOR);
+        }
+        if (gx >= cx + 4 && gx <= cx + 6 && gz >= cz - 5 && gz <= cz - 3) {
+            boolean leg = (gx == cx + 4 || gx == cx + 6) && (gz == cz - 5 || gz == cz - 3);
+            if (leg) {
+                setBlock(chunk, pos, x, roofY, z, IRON_BARS);
+                setBlock(chunk, pos, x, roofY + 1, z, IRON_BARS);
+            }
+            setBlock(chunk, pos, x, roofY + 2, z, SPRUCE_PLANKS);
+            setBlock(chunk, pos, x, roofY + 3, z, SPRUCE_PLANKS);
+            setBlock(chunk, pos, x, roofY + 4, z, DARK_OAK_SLAB);
+        }
+        if (gx == cx && gz == cz && Math.floorMod(h, 2) == 0) {
+            for (int i = 0; i < 8; i++) {
+                setBlock(chunk, pos, x, roofY + i, z, i == 7 ? RED_GLASS : (i == 5 ? SEA_LANTERN : IRON_BARS));
             }
         }
     }
@@ -719,6 +795,6 @@ public class NeoTokyoChunkGenerator extends ChunkGenerator {
 
     @Override
     public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
-        info.add("Neo-Tokyo / Japan Megacity (Doomsday Heroes)");
+        info.add("Neo-Tokyo / Japan Detailed Megacity (Doomsday Heroes)");
     }
 }

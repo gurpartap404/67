@@ -1,6 +1,8 @@
 package com.example.doomsday.client;
 
 import com.example.doomsday.DoomsdayHeroes;
+import com.example.doomsday.client.render.CyberDroneRenderer;
+import com.example.doomsday.client.render.DoombotRenderer;
 import com.example.doomsday.client.render.InfinityShardRenderer;
 import com.example.doomsday.client.render.ThrownVibraniumShieldRenderer;
 import com.example.doomsday.client.vfx.ContinuousBeamRenderer;
@@ -340,9 +342,9 @@ public class DoomsdayHeroesClient implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.CITY_CIVILIAN,
                 VillagerRenderer::new);
         EntityRendererRegistry.register(ModEntities.DOOMBOT,
-                ZombieRenderer::new);
+                DoombotRenderer::new);
         EntityRendererRegistry.register(ModEntities.DRONE_STRIKER,
-                ZombieRenderer::new);
+                CyberDroneRenderer::new);
         EntityRendererRegistry.register(ModEntities.DOCTOR_DOOM_BOSS,
                 EvokerRenderer::new);
         EntityRendererRegistry.register(ModEntities.TRANSIT_TERMINAL,

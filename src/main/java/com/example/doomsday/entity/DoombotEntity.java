@@ -108,6 +108,11 @@ public class DoombotEntity extends Zombie {
 
     @Override
     protected void customServerAiStep(ServerLevel level) {
+        if (this.getTarget() instanceof ServerPlayer sp
+                && com.example.doomsday.power.PowerManager.data(sp).active == null
+                && this.getLastHurtByMob() != sp) {
+            this.setTarget(null);
+        }
         super.customServerAiStep(level);
         if (this.bossEvent != null) {
             this.bossEvent.setProgress(Math.max(0.0F, this.getHealth() / this.getMaxHealth()));

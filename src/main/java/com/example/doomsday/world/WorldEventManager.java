@@ -73,10 +73,69 @@ public final class WorldEventManager {
     private static final Map<UUID, Integer> ALERT_TICKS = new HashMap<>();
     private static final Map<UUID, String> ALERT_TEXT = new HashMap<>();
     private static final Map<UUID, Long> CIV_ATTACK_COOLDOWN = new HashMap<>();
+    private static final Map<UUID, Integer> ARRIVAL_GRACE_UNTIL = new HashMap<>();
 
     private static int serverTick = 0;
 
     private WorldEventManager() {}
+
+    public static void grantArrivalGrace(ServerPlayer player, int ticks) {
+        ARRIVAL_GRACE_UNTIL.put(player.getUUID(), serverTick + ticks);
+    }
+
+    /**
+     * Keeps Neo-Tokyo feeling truly alive with 20–35 visible CityCivilianEntity NPCs along sidewalks,
+     * crosswalks, and Kyoto shrine paths (hard-capped at 32 nearby so FPS stays high).
+     */
+    public static void ensureLivingCivilians(ServerLevel level, Vec3 around, boolean includeQuestGivers) {
+        if (!isWithinSafeCityBounds(around.x, around.z)) return;
+        int nearby36 = level.getEntitiesOfClass(CityCivilianEntity.class,
+                new AABB(around, around).inflate(36.0)).size();
+        int nearby64 = level.getEntitiesOfClass(CityCivilianEntity.class,
+                new AABB(around, around).inflate(64.0)).size();
+        if (nearby64 >= 32 || (!includeQuestGivers && nearby36 >= 8)) return;
+
+        if (includeQuestGivers && nearby36 < 3) {
+            String[][] givers = {
+                    {"Shrine Keeper Akira", "shrine_chaos"},
+                    {"Officer Takahashi", "neon_ambush"},
+                    {"Engineer Sato", "skyline_strike"}
+            };
+            double[][] offsets = {
+                    {NeoTokyoChunkGenerator.KYOTO_X + 0.5, NeoTokyoChunkGenerator.KYOTO_Z + 6.5},
+                    {6.5, 12.5},
+                    {NeoTokyoChunkGenerator.TOWER_X + 0.5, NeoTokyoChunkGenerator.TOWER_Z + 28.5}
+            };
+            for (int i = 0; i < givers.length; i++) {
+                int gx = (int) Math.floor(offsets[i][0]);
+                int gz = (int) Math.floor(offsets[i][1]);
+                level.getChunk(gx >> 4, gz >> 4);
+                int gy = findSolidGroundY(level, gx, gz);
+                if (gy < 0) continue;
+                CityCivilianEntity g = ModEntities.CITY_CIVILIAN.create(level, EntitySpawnReason.EVENT);
+                if (g == null) continue;
+                g.setPos(gx + 0.5, gy, gz + 0.5);
+                g.configureAsQuestGiver(givers[i][0], givers[i][1]);
+                level.addFreshEntity(g);
+            }
+        }
+
+        int desiredAdd = includeQuestGivers ? Math.min(20, 26 - nearby64) : Math.min(8, 28 - nearby64);
+        for (int i = 0; i < desiredAdd; i++) {
+            double ang = (Math.PI * 2.0 * i) / Math.max(1, desiredAdd) + level.random.nextDouble() * 0.45;
+            double dist = 10.0 + level.random.nextDouble() * 16.0;
+            int cx = (int) Math.round(around.x + Math.cos(ang) * dist);
+            int cz = (int) Math.round(around.z + Math.sin(ang) * dist);
+            if (!isWithinSafeCityBounds(cx, cz)) continue;
+            level.getChunk(cx >> 4, cz >> 4);
+            int cy = findSolidGroundY(level, cx, cz);
+            if (cy < 0) continue;
+            CityCivilianEntity civ = ModEntities.CITY_CIVILIAN.create(level, EntitySpawnReason.EVENT);
+            if (civ == null) continue;
+            civ.setPos(cx + 0.5, cy, cz + 0.5);
+            level.addFreshEntity(civ);
+        }
+    }
 
     /**
      * Scans downward from y=120 to y=50 for a real solid block (!isAir && blocksMotion).
@@ -150,8 +209,13 @@ public final class WorldEventManager {
     public static void register() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer sp = handler.getPlayer();
-            NEXT_CRIME_TICK.put(sp.getUUID(), serverTick + 900); // First random crime ~45s in
-            ENFORCER_COOLDOWN.put(sp.getUUID(), 400);
+            NEXT_CRIME_TICK.put(sp.getUUID(), serverTick + 1200);
+            ENFORCER_COOLDOWN.put(sp.getUUID(), 600);
+            ARRIVAL_GRACE_UNTIL.put(sp.getUUID(), serverTick + 400);
+            if (sp.level().dimension().equals(OrbitalCitadelDimension.DIMENSION_KEY)) {
+                NeoTokyoStructures.ensureDistrictProps(sp.level());
+                ensureLivingCivilians(sp.level(), sp.position(), true);
+            }
             syncTo(sp);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -162,6 +226,7 @@ public final class WorldEventManager {
             ALERT_TICKS.remove(id);
             ALERT_TEXT.remove(id);
             CIV_ATTACK_COOLDOWN.remove(id);
+            ARRIVAL_GRACE_UNTIL.remove(id);
         });
         ServerTickEvents.END_SERVER_TICK.register(WorldEventManager::tickServer);
     }
@@ -172,12 +237,22 @@ public final class WorldEventManager {
             if (!player.isAlive()) continue;
             UUID id = player.getUUID();
             ServerLevel level = player.level();
+            boolean inNeoTokyo = level.dimension().equals(OrbitalCitadelDimension.DIMENSION_KEY);
+
+            // Auto-populate living civilians inside Neo-Tokyo every 6s so streets are never empty!
+            if (inNeoTokyo && serverTick % 120 == 0 && isWithinSafeCityBounds(player.getX(), player.getZ())) {
+                NeoTokyoStructures.ensureDistrictProps(level);
+                ensureLivingCivilians(level, player.position(), false);
+            }
 
             int alertLeft = ALERT_TICKS.getOrDefault(id, 0);
             if (alertLeft > 0) {
                 ALERT_TICKS.put(id, alertLeft - 1);
                 if (alertLeft - 1 <= 0) ALERT_TEXT.remove(id);
             }
+
+            boolean hasHeroKit = com.example.doomsday.power.PowerManager.data(player).active != null;
+            boolean inGrace = serverTick < ARRIVAL_GRACE_UNTIL.getOrDefault(id, 0);
 
             // Active crime beacon ping & timeout cleanup
             ActiveCrime crime = ACTIVE_CRIMES.get(id);
@@ -188,13 +263,13 @@ public final class WorldEventManager {
                             crime.pos, crime.pos.add(0, 56, 0),
                             0.42F, crime.accentArgb, 52, 0.0F, -1);
                 }
-                // Expire stale crime if ignored for 5 minutes or player warped super far away
                 if (crime.ageTicks > 6000 || player.position().distanceToSqr(crime.pos) > 220.0 * 220.0) {
                     ACTIVE_CRIMES.remove(id);
                     NEXT_CRIME_TICK.put(id, serverTick + 1600);
                     syncTo(player);
                 }
-            } else if (!MissionManager.hasActiveMission(player)
+            } else if (hasHeroKit && !inGrace
+                    && !MissionManager.hasActiveMission(player)
                     && !player.isSpectator()
                     && serverTick >= NEXT_CRIME_TICK.getOrDefault(id, serverTick + 1200)) {
                 boolean safeZone = isWithinSafeCityBounds(player.getX(), player.getZ())
@@ -204,16 +279,15 @@ public final class WorldEventManager {
                 if (safeZone) {
                     String[] types = {"ambush", "drones", "shrine"};
                     spawnStreetCrime(player, types[level.random.nextInt(types.length)]);
-                    NEXT_CRIME_TICK.put(id, serverTick + 1900 + level.random.nextInt(800));
+                    NEXT_CRIME_TICK.put(id, serverTick + 2000 + level.random.nextInt(900));
                 } else {
-                    // Defer until player lands back inside the solid Neo-Tokyo city
                     NEXT_CRIME_TICK.put(id, serverTick + 200);
                 }
             }
 
-            // Villain alignment reactivity: spawn Hero Patrol / Enforcer Drones when reputation is low
+            // Villain alignment reactivity: never ambush unequipped players or during arrival grace!
             ReputationData rd = data(player);
-            if (rd.reputation <= -25 && !player.isCreative() && !player.isSpectator()
+            if (hasHeroKit && !inGrace && rd.reputation <= -25 && !player.isCreative() && !player.isSpectator()
                     && isWithinSafeCityBounds(player.getX(), player.getZ())
                     && findSolidGroundY(level, player.getBlockX(), player.getBlockZ()) >= 0) {
                 int cd = ENFORCER_COOLDOWN.getOrDefault(id, 600) - 1;

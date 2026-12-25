@@ -84,6 +84,7 @@ public record SpawnVfxS2C(
                 entityId
         );
         for (ServerPlayer player : level.players()) {
+            if (player.isRemoved() || !ServerPlayNetworking.canSend(player, SpawnVfxS2C.TYPE)) continue;
             if (player.position().distanceToSqr(p1) <= maxDistSqr
                     || player.position().distanceToSqr(p2) <= maxDistSqr) {
                 ServerPlayNetworking.send(player, packet);

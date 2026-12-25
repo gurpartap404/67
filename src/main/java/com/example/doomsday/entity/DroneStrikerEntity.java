@@ -33,18 +33,17 @@ public class DroneStrikerEntity extends Zombie {
     private boolean prime = false;
     private String missionTag = "";
     private ServerBossEvent bossEvent = null;
-    private int laserCooldown = 36;
+    private int laserCooldown = 48;
+    private int telegraphTicks = 0;
 
     public DroneStrikerEntity(EntityType<? extends Zombie> type, Level level) {
         super(type, level);
-        this.setCustomName(Component.literal("§bDrone Striker"));
+        this.setCustomName(Component.literal("§bCyber-Drone"));
         this.setCustomNameVisible(true);
         this.setPersistenceRequired();
         this.setNoGravity(true);
-        this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
-        this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-        this.setDropChance(EquipmentSlot.HEAD, 0.0F);
-        this.setDropChance(EquipmentSlot.CHEST, 0.0F);
+        this.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        this.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
         this.xpReward = 35;
     }
 
@@ -52,7 +51,7 @@ public class DroneStrikerEntity extends Zombie {
         return Zombie.createAttributes()
                 .add(Attributes.MAX_HEALTH, 55.0)
                 .add(Attributes.ARMOR, 8.0)
-                .add(Attributes.ATTACK_DAMAGE, 8.0)
+                .add(Attributes.ATTACK_DAMAGE, 7.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.32)
                 .add(Attributes.FOLLOW_RANGE, 56.0)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.7);
@@ -62,12 +61,6 @@ public class DroneStrikerEntity extends Zombie {
         this.prime = true;
         this.setCustomName(Component.literal("§b§l" + title));
         this.setCustomNameVisible(true);
-        this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
-        this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
-        this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
-        this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
-        this.setDropChance(EquipmentSlot.LEGS, 0.0F);
-        this.setDropChance(EquipmentSlot.FEET, 0.0F);
         var hp = this.getAttribute(Attributes.MAX_HEALTH);
         if (hp != null) hp.setBaseValue(maxHp);
         this.setHealth((float) maxHp);
@@ -105,32 +98,47 @@ public class DroneStrikerEntity extends Zombie {
             this.bossEvent.setProgress(Math.max(0.0F, this.getHealth() / this.getMaxHealth()));
         }
 
-        if (this.tickCount % 3 == 0) {
+        if (this.tickCount % 4 == 0) {
             level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
-                    this.getX(), this.getY() + 0.1, this.getZ(), 2, 0.15, 0.08, 0.15, 0.01);
+                    this.getX(), this.getY() + 0.35, this.getZ(), 1, 0.12, 0.08, 0.12, 0.01);
         }
 
-        Player target = level.getNearestPlayer(this, 56.0);
-        if (target == null || !target.isAlive() || target.isCreative() || target.isSpectator()) {
-            this.setDeltaMovement(0, Math.sin(this.tickCount * 0.1) * 0.05, 0);
+        Player target = level.getNearestPlayer(this, 48.0);
+        boolean hasKit = false;
+        if (target instanceof ServerPlayer sp) {
+            hasKit = com.example.doomsday.power.PowerManager.data(sp).active != null;
+        }
+        // Fair play: never ambush a naked player with no hero kit equipped (unless provoked!)
+        if (target == null || !target.isAlive() || target.isCreative() || target.isSpectator()
+                || (!hasKit && this.getLastHurtByMob() != target)) {
+            this.telegraphTicks = 0;
+            this.setDeltaMovement(0, Math.sin(this.tickCount * 0.1) * 0.04, 0);
             return;
         }
 
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
-        // Smooth orbiting aerial combat stance around the target
-        double orbitAngle = this.tickCount * (this.prime ? 0.04 : 0.06) + this.getId();
-        double radius = this.prime ? 11.0 : 9.0;
+        double orbitAngle = this.tickCount * (this.prime ? 0.04 : 0.055) + this.getId();
+        double radius = this.prime ? 11.0 : 9.5;
         double desiredX = target.getX() + Math.cos(orbitAngle) * radius;
         double desiredZ = target.getZ() + Math.sin(orbitAngle) * radius;
-        double desiredY = target.getY() + (this.prime ? 4.5 : 3.2) + Math.sin(this.tickCount * 0.09) * 1.4;
+        double desiredY = target.getY() + (this.prime ? 4.5 : 3.2) + Math.sin(this.tickCount * 0.09) * 1.2;
 
         Vec3 toGoal = new Vec3(desiredX - this.getX(), desiredY - this.getY(), desiredZ - this.getZ());
         this.setDeltaMovement(toGoal.scale(0.08));
         this.resetFallDistance();
 
-        if (--laserCooldown <= 0) {
-            laserCooldown = this.prime ? 28 : 44;
-            fireLaser(level, target);
+        if (this.telegraphTicks > 0) {
+            this.telegraphTicks--;
+            if (this.telegraphTicks == 0) {
+                fireLaser(level, target);
+                this.laserCooldown = this.prime ? 38 : 56;
+            }
+        } else if (--laserCooldown <= 0) {
+            this.telegraphTicks = 12; // 0.6s fair visual/audio charge telegraph before firing!
+            int color = this.prime ? 0xFF32FF72 : 0xFF42E8FF;
+            SpawnVfxS2C.broadcastPoint(level, VfxType.KINETIC_RING, this.getEyePosition(), 1.8F, color, 10, 0.0F);
+            level.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.HOSTILE, 0.6F, 1.65F);
         }
     }
 
@@ -140,9 +148,9 @@ public class DroneStrikerEntity extends Zombie {
         int color = this.prime ? 0xFF32FF72 : 0xFF42E8FF;
         SpawnVfxS2C.broadcast(level, VfxType.ELASTIC_TETHER, from, to, this.prime ? 0.22F : 0.15F, color, 8, 0.0F, this.getId());
         SpawnVfxS2C.broadcastPoint(level, VfxType.KINETIC_RING, to, 2.2F, color, 7, 0.0F);
-        target.hurtServer(level, level.damageSources().indirectMagic(this, this), this.prime ? 11.0F : 7.0F);
+        target.hurtServer(level, level.damageSources().indirectMagic(this, this), this.prime ? 10.0F : 6.0F);
         level.playSound(null, from.x, from.y, from.z,
-                SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 0.65F, 1.85F);
+                SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 0.6F, 1.85F);
     }
 
     @Override

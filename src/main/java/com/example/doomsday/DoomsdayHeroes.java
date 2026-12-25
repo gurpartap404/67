@@ -18,9 +18,11 @@ import com.example.doomsday.network.ModNetworking;
 import com.example.doomsday.power.KitRegistry;
 import com.example.doomsday.power.PowerManager;
 import com.example.doomsday.world.NeoTokyoChunkGenerator;
+import com.example.doomsday.world.NeoTokyoStructures;
 import com.example.doomsday.world.OrbitalCitadelChunkGenerator;
 import com.example.doomsday.world.WorldEventManager;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -52,6 +54,7 @@ public class DoomsdayHeroes implements ModInitializer {
         PowerManager.register();
         MissionManager.register();
         WorldEventManager.register();
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> NeoTokyoStructures.resetSessionCache());
         DoomCommands.register();
     }
 }

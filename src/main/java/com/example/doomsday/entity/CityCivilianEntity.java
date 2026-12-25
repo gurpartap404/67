@@ -74,7 +74,12 @@ public class CityCivilianEntity extends Villager {
             "The sky is clearing up! Long live our heroes!"
     };
 
+    private static final String[] CIVILIAN_ROLES = {
+            "§bResident", "§6Ramen Chef", "§dStudent", "§aCommuter", "§ePhotographer", "§cShrine Guide"
+    };
+
     private String baseName = "Citizen";
+    private String roleTag = "§bResident";
     private boolean questGiver = false;
     private String assignedMissionId = "";
     private int speechRevertTicks = 0;
@@ -89,8 +94,9 @@ public class CityCivilianEntity extends Villager {
     public CityCivilianEntity(EntityType<? extends Villager> type, Level level) {
         super(type, level);
         this.setPersistenceRequired();
-        this.baseName = CIVILIAN_NAMES[this.random.nextInt(CIVILIAN_NAMES.length)];
-        this.setCustomName(Component.literal("§f" + this.baseName));
+        this.roleTag = CIVILIAN_ROLES[this.random.nextInt(CIVILIAN_ROLES.length)];
+        this.baseName = this.roleTag + " §f" + CIVILIAN_NAMES[this.random.nextInt(CIVILIAN_NAMES.length)];
+        this.setCustomName(Component.literal(this.baseName));
         this.setCustomNameVisible(true);
         this.chatCooldown = 140 + this.random.nextInt(260);
     }
@@ -133,7 +139,7 @@ public class CityCivilianEntity extends Villager {
         if (this.speechRevertTicks > 0) {
             this.speechRevertTicks--;
             if (this.speechRevertTicks == 0) {
-                this.setCustomName(Component.literal(this.questGiver ? this.baseName : "§f" + this.baseName));
+                this.setCustomName(Component.literal(this.baseName));
             }
         }
 
