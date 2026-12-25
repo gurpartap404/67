@@ -96,8 +96,7 @@ public class OrbitalCitadelChunkGenerator extends ChunkGenerator {
 
     @Override
     public void applyCarvers(WorldGenRegion level, long seed, RandomState random, BiomeManager biomeManager,
-                             StructureManager structureManager, ChunkAccess chunk,
-                             net.minecraft.world.level.levelgen.GenerationStep.Carving step) {
+                             StructureManager structureManager, ChunkAccess chunk) {
         // Intentional void/megacity world — no cave carvers.
     }
 
